@@ -68,4 +68,5 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-27 Became a multi-game toy box; train/traffic fixes and sounds; My Pet first version; AGENTS.md and hook added; My Pet switched to Cube Pets.
 - 2026-12-27 Play internal track setup: Gradle AAB build, package id `com.noah.toybox`, GitHub Actions workflow reused from AppGram. Untested until the first CI run.
 - 2026-12-27 New app icon (toy blocks N T B).
+- 2026-12-28 Target API 36 (Play requires it). Gradle-only overlay `android/AndroidManifest.release.xml` keeps back-does-nothing and landscape lock.
 - 2026-12-27 Web deploy to toybox.noahbox.org in LXC CT 123; Cloudflare Pages workflow kept for later.

@@ -8,16 +8,19 @@ def manifestVersionCode = (manifestText =~ /versionCode="(\d+)"/)[0][1] as int
 
 android {
     namespace 'com.noah.toybox'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.noah.toybox'
         minSdk 26
-        targetSdk 35
+        targetSdk 36
         versionCode = ((project.findProperty('versionCode') ?: manifestVersionCode) as String).toInteger()
         versionName = manifestVersionName
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'
+    }
+    sourceSets.release {
+        manifest.srcFile 'AndroidManifest.release.xml'
         java.srcDirs = ['java']
         res.srcDirs = ['res']
         assets.srcDirs = ['../dist']
