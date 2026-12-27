@@ -120,6 +120,7 @@ function ambience() {
 }
 // silence everything when the app goes to the background
 document.addEventListener('visibilitychange', () => { if (ac) void (document.hidden ? ac.suspend() : ac.resume()); });
+const tap = () => tone(660, .08, 'sine', .15); // menu feedback
 const chime = () => [659, 523, 784].forEach((f, i) => tone(f, .35, 'sine', .2, i * .22));
 
 // ---------- state ----------
@@ -345,7 +346,7 @@ function draw() {
     const tw = (W - 50 * U - bw - 10 * U) / 4;
     tabs.forEach(([k, label, col], i) => {
       const x = 20 * U + bw + i * (tw + 10 * U);
-      button(x, 10 * U, tw, 80 * U, col, () => { tab = k; horn(k); });
+      button(x, 10 * U, tw, 80 * U, col, () => { tab = k; tap(); });
       if (tab === k) { g.strokeStyle = '#fff'; g.lineWidth = 6 * U; g.beginPath(); g.roundRect(x, 10 * U, tw, 80 * U, 20 * U); g.stroke(); }
       text(label, x + tw / 2, 50 * U, 30 * U);
     });
@@ -354,7 +355,7 @@ function draw() {
     const cw = (W - (cols + 1) * 14 * U) / cols, ch = (H - 110 * U - rows * 14 * U) / rows;
     list.forEach((v, i) => {
       const x = 14 * U + (i % cols) * (cw + 14 * U), y = 108 * U + Math.floor(i / cols) * (ch + 14 * U);
-      button(x, y, cw, ch, '#fff', () => { veh = v; mode = 'track'; horn(v.kind); });
+      button(x, y, cw, ch, '#fff', () => { veh = v; mode = 'track'; tap(); });
       const iw = Math.min(cw * .96, (ch - 40 * U) * 2);
       g.drawImage(thumbs.get(v)!, x + (cw - iw) / 2, y + (ch - 40 * U - iw / 2) / 2 + 4 * U, iw, iw / 2);
       text(v.name, x + cw / 2, y + ch - 24 * U, 24 * U, '#223');
@@ -404,12 +405,13 @@ function drawPlay() {
   icon('⚡', 1);
   button(x, 12 * U + 2 * slot, w, bh, '#1677e6', () => horn(veh.kind));
   icon('📣', 2);
-  button(x, 12 * U + 3 * slot, w, bh, '#8a3ffc', () => {
-    if (veh.kind === 'car') { tone(300, .4, 'sine', .2); tone(600, .4, 'sine', .2, .12); }
-    else if (speed < 5) { doors = 4; chime(); }
-    else tone(180, .2, 'square'); // doors stay shut while moving
-  });
-  icon(veh.kind === 'car' ? '🎵' : '🚪', 3);
+  if (veh.kind !== 'car') { // only trains have doors
+    button(x, 12 * U + 3 * slot, w, bh, '#8a3ffc', () => {
+      if (speed < 5) { doors = 4; chime(); }
+      else tone(180, .2, 'square'); // doors stay shut while moving
+    });
+    icon('🚪', 3);
+  }
 
   // junction switch: the arrow shows where the next pass through the fork goes
   if (R.alt && !car) {
