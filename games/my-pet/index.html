@@ -23,6 +23,9 @@ button:active,button.on{transform:translateY(.5vh);background:#ffd23e}
 #actions{position:absolute;right:2vh;top:2vh;bottom:2vh;display:flex;flex-direction:column;justify-content:space-between}
 #tray{position:absolute;left:0;right:20vh;bottom:2vh;display:flex;justify-content:center;gap:3vw}
 #home{position:absolute;left:2vh;top:2vh}
+/* fills from the bottom while held, like the home button in Vroom Choo */
+#home{background:#fff linear-gradient(#ffc400,#ffc400) bottom/100% 0% no-repeat;transition:background-size .1s}
+#home.on{background-size:100% 100%;transition:background-size .9s linear}
 </style></head>
 <body>
 <canvas id="gl"></canvas>

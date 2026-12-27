@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ship Ahoy</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh}
+button{border:0;border-radius:24px;background:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25);font-size:9vh;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none;font-weight:bold;color:#223}
+button.on{background:#ffc400}
+.a{position:fixed;width:19vh;height:19vh}
+#box,#home{left:3vw;top:3vh;width:15vh;height:15vh;font-size:8vh}
+#left{left:3vw;bottom:4vh}#right{left:calc(3vw + 23vh);bottom:4vh}
+#go{right:3vw;bottom:4vh}#horn{right:3vw;bottom:28vh}
+#cargo{left:50%;margin-left:-13vh;bottom:4vh;width:30vh;margin-left:-15vh;height:20vh;font-size:9vh;white-space:nowrap;background:#ffc400;animation:p .8s infinite alternate}
+@keyframes p{to{transform:scale(1.1)}}
+#arrow{position:fixed;left:50%;top:3vh;width:18vh;height:18vh;margin-left:-9vh;border-radius:50%;border:1.4vh solid #fff;box-sizing:border-box;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+#arrow i{position:absolute;inset:0;display:flex;justify-content:center;font-style:normal;font-size:8vh;line-height:1;color:#fff;text-shadow:0 2px 3px #000}
+#pick{position:fixed;inset:0;display:flex;flex-wrap:wrap;align-content:center;padding:0 9vw;align-items:center;justify-content:center;gap:4vh 2vw;background:#8fd3ff}
+#pick button{width:25vw;height:42vh;font-size:5vh}
+#pick img{width:100%;height:30vh;object-fit:contain}
+[hidden]{display:none!important}
+/* fills from the bottom while held, like the home button in Vroom Choo */
+#home{background:#fff linear-gradient(#ffc400,#ffc400) bottom/100% 0% no-repeat;transition:background-size .1s}
+#home.on{background-size:100% 100%;transition:background-size .9s linear}
+</style></head>
+<body><canvas id="gl"></canvas>
+<div id="hud" hidden>
+<button class="a" id="home" aria-label="Back to ships">🏠</button>
+<div id="arrow"><i>▲</i></div>
+<button class="a" id="left" aria-label="Left">⬅️</button><button class="a" id="right" aria-label="Right">➡️</button>
+<button class="a" id="horn" aria-label="Horn">📯</button><button class="a" id="go" aria-label="Go or stop">▶️</button>
+<button id="cargo" class="a" hidden></button>
+</div>
+<div id="pick"></div>
+<button class="a" id="box" aria-label="Toy box">🧸</button>
+<script src="game.js"></script></body></html>

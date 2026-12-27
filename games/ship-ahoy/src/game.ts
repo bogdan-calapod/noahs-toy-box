@@ -1,0 +1,232 @@
+import * as THREE from 'three';
+import { SHIPS, TRAFFIC, loaded, model, makeShip, makeCargo } from './ships';
+import { Island, Port, makeIsland, makePort, buoys, seaTexture, rng } from './world';
+
+const $ = (id: string) => document.getElementById(id)!;
+const canvas = $('gl') as HTMLCanvasElement;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fd3ff); scene.fog = new THREE.Fog(0x8fd3ff, 90, 230);
+const lights = () => { const sun = new THREE.DirectionalLight(0xfff2d0, 1.6); sun.position.set(3, 6, 4); return [new THREE.HemisphereLight(0xffffff, 0x557799, 2), sun]; };
+scene.add(...lights());
+const camera = new THREE.PerspectiveCamera(50, 1, 1, 500);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const SEA = 600, TILE = 24, seaTex = seaTexture();
+seaTex.repeat.set(SEA / TILE, SEA / TILE);
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(SEA, SEA).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: seaTex }));
+scene.add(sea);
+
+// ---- sound (synth) ----
+let ac: AudioContext | null = null;
+function tone(freq: number, dur: number, type: OscillatorType, vol: number, delay = 0) {
+  ac ??= new AudioContext(); void ac.resume();
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay;
+  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(vol, t + .05);
+  g.gain.setValueAtTime(vol, t + dur * .75); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+document.addEventListener('visibilitychange', () => {
+  if (ac) void (document.hidden ? ac.suspend() : ac.resume());
+  if (document.hidden) music.pause(); else if (playing) void music.play();
+});
+
+// the whole 80 minute track, streamed from its own file; plays while at sea and resumes where it stopped
+const music = new Audio('music.mp3');
+music.loop = true; music.volume = .3;
+
+// ---- world ----
+const world = new THREE.Group(); scene.add(world);
+let ports: Port[] = [], seed = 1;
+const chunks = new Map<string, { group: THREE.Group; islands: Island[] }>();
+const CHUNK = 110;
+
+function newWorld() {
+  world.clear(); chunks.clear();
+  seed = Math.random() * 1e9 | 0;
+  const rand = rng(seed), a = rand() * Math.PI * 2, d = 150 + rand() * 60;
+  const bx = Math.cos(a) * d, bz = Math.sin(a) * d;
+  // piers face each other, give or take, so the way in is open
+  ports = [makePort(0, 0, a + (rand() - .5), 0xe5533c, rand), makePort(bx, bz, a + Math.PI + (rand() - .5), 0x2f62c4, rand)];
+  for (const p of ports) world.add(p.group, buoys(p));
+}
+
+// scenery islands appear around the ship as it goes, the same ones every time you come back
+function updateChunks(x: number, z: number) {
+  const cx = Math.round(x / CHUNK), cz = Math.round(z / CHUNK);
+  for (let i = cx - 2; i <= cx + 2; i++) for (let j = cz - 2; j <= cz + 2; j++) {
+    const key = `${i},${j}`; if (chunks.has(key)) continue;
+    const rand = rng(seed ^ Math.imul(i, 73856093) ^ Math.imul(j, 19349663)), group = new THREE.Group(), islands: Island[] = [];
+    const s = { x: (i + rand() * .6 - .3) * CHUNK, z: (j + rand() * .6 - .3) * CHUNK, r: 6 + rand() * 9 };
+    const clear = ports.every(p => Math.hypot(p.x - s.x, p.z - s.z) > 60) && lineDistance(s.x, s.z) > s.r + 16;
+    if (rand() < .75 && clear) { islands.push(s); group.add(makeIsland(s, rand)); }
+    world.add(group); chunks.set(key, { group, islands });
+  }
+  for (const [key, c] of chunks) {
+    const [i, j] = key.split(',').map(Number);
+    if (Math.abs(i - cx) > 3 || Math.abs(j - cz) > 3) { world.remove(c.group); chunks.delete(key); }
+  }
+}
+/** Distance to the straight route between the two ports, which is kept free. */
+function lineDistance(x: number, z: number) {
+  const [a, b] = ports, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+}
+const islandsNear = () => [...ports, ...[...chunks.values()].flatMap(c => c.islands)];
+
+// ---- ships ----
+let spec = SHIPS[0], ship: ReturnType<typeof makeShip>; // built once a ship is picked, after the models load
+const me = { x: 0, z: 0, a: 0, v: 0, going: false };
+let cargo: THREE.Group[] = [], others: { group: THREE.Group; a: number; v: number }[] = [];
+let load: { t: number; unload: boolean; port: Port; crates: THREE.Group[] } | null = null;
+let served: Port | null = null, playing = false, dest = 0, time = 0;
+
+function place(o: { group: THREE.Group; a: number }, initial: boolean) {
+  const a = Math.random() * Math.PI * 2, d = initial ? 30 + Math.random() * 100 : 140;
+  o.group.position.set(me.x + Math.cos(a) * d, 0, me.z + Math.sin(a) * d);
+  o.a = a + Math.PI + (Math.random() - .5) * 1.6;
+}
+
+function start(i: number) {
+  spec = SHIPS[i]; newWorld();
+  ship = makeShip(spec.kind); world.add(ship.group);
+  const p = ports[0];
+  Object.assign(me, { x: p.dock.x, z: p.dock.z, a: p.heading, v: 0, going: false });
+  cargo = []; load = null; served = null; dest = 0;
+  others = Array.from({ length: 10 }, (_, n) => {
+    const [name, scale] = TRAFFIC[(n + seed) % TRAFFIC.length];
+    const o = { group: model(name, scale), a: 0, v: 3 + Math.random() * 3 };
+    place(o, true); world.add(o.group); return o;
+  });
+  wake.forEach(w => { w.life = 0; w.mesh.visible = false; world.add(w.mesh); });
+  updateChunks(me.x, me.z); playing = true;
+  void music.play();
+  $('pick').hidden = $('box').hidden = true; $('hud').hidden = false; $('go').textContent = '▶️';
+  camera.position.set(me.x - Math.cos(me.a) * 22, 17, me.z - Math.sin(me.a) * 22);
+}
+
+const wake = Array.from({ length: 30 }, () => {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(.6, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
+  mesh.visible = false; return { mesh, life: 0 };
+});
+let wakeNext = 0, wakeT = 0;
+
+// ---- cargo ----
+const portHere = () => ports.find(p => Math.hypot(p.dock.x - me.x, p.dock.z - me.z) < 9) ?? null;
+function startCargo() {
+  const port = portHere(); if (!port || load) return;
+  const unload = cargo.length > 0;
+  me.going = false; me.v = 0; $('go').textContent = '▶️';
+  const crates = unload ? cargo : ship.deck.map((_, i) => { const c = makeCargo(spec.kind, i); c.visible = false; world.add(c); return c; });
+  if (unload) for (const c of crates) world.attach(c);
+  load = { t: 0, unload, port, crates };
+}
+const EACH = .55;
+function updateCargo(dt: number) {
+  const l = load!, before = Math.floor(l.t / EACH); l.t += dt;
+  const n = l.crates.length;
+  for (let i = 0; i < n; i++) {
+    const c = l.crates[l.unload ? n - 1 - i : i], k = Math.max(0, Math.min(1, l.t / EACH - i));
+    if (k <= 0) continue;
+    const slot = ship.group.localToWorld(ship.deck[l.unload ? n - 1 - i : i].clone());
+    const shore = l.port.pier.clone().setY(1.5);
+    const [from, to] = l.unload ? [slot, shore] : [shore, slot];
+    c.visible = !(l.unload && k >= 1);
+    c.position.lerpVectors(from, to, k); c.position.y += Math.sin(k * Math.PI) * 4;
+    c.rotation.y = -me.a;
+  }
+  if (Math.floor(l.t / EACH) > before && before < n) tone(330 + before * 40, .15, 'square', .06);
+  if (l.t < n * EACH) return;
+  if (l.unload) { for (const c of l.crates) world.remove(c); cargo = []; }
+  else { for (const c of l.crates) ship.group.attach(c); cargo = l.crates; }
+  [523, 659, 784].forEach((f, i) => tone(f, .25, 'triangle', .12, i * .12));
+  served = l.port; dest = ports.indexOf(l.port) ^ 1; load = null;
+}
+
+// ---- controls ----
+const held = new Map<number, -1 | 1>();
+for (const [id, dir] of [['left', -1], ['right', 1]] as const) {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => { held.set(e.pointerId, dir); b.classList.add('on'); });
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, e => { held.delete((e as PointerEvent).pointerId); b.classList.remove('on'); });
+}
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') held.set(-10, -1); if (e.key === 'ArrowRight') held.set(-11, 1); });
+addEventListener('keyup', e => { if (e.key === 'ArrowLeft') held.delete(-10); if (e.key === 'ArrowRight') held.delete(-11); });
+$('go').addEventListener('pointerdown', () => { if (load) return; me.going = !me.going; $('go').textContent = me.going ? '⏹️' : '▶️'; });
+$('horn').addEventListener('pointerdown', () => { tone(spec.horn, 1.1, 'sawtooth', .12); tone(spec.horn * 1.26, 1.1, 'sawtooth', .08); });
+$('cargo').addEventListener('pointerdown', startCargo);
+let homeTimer = 0;
+function toPick() { playing = false; music.pause(); held.clear(); $('hud').hidden = true; $('pick').hidden = $('box').hidden = false; }
+$('home').addEventListener('pointerdown', () => { homeTimer = window.setTimeout(toPick, 900); $('home').classList.add('on'); });
+for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('home').addEventListener(n, () => { clearTimeout(homeTimer); $('home').classList.remove('on'); });
+$('box').addEventListener('click', () => { location.href = '../index.html'; });
+addEventListener('contextmenu', e => e.preventDefault());
+
+// ---- loop ----
+const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+function update(dt: number) {
+  time += dt;
+  if (load) updateCargo(dt);
+  me.v += ((me.going ? spec.speed : 0) - me.v) * Math.min(1, dt * 1.5);
+  const steer = load ? 0 : Math.sign([...held.values()].reduce((a: number, b) => a + b, 0));
+  me.a += steer * spec.turn * dt * (.5 + .5 * me.v / spec.speed); // can still turn on the spot
+  me.x += Math.cos(me.a) * me.v * dt; me.z += Math.sin(me.a) * me.v * dt;
+  // bumping into land just slides you off it
+  for (const i of islandsNear()) {
+    const dx = me.x - i.x, dz = me.z - i.z, d = Math.hypot(dx, dz), min = i.r + 2.5;
+    if (d < min && d > 0) { me.x = i.x + dx / d * min; me.z = i.z + dz / d * min; }
+  }
+  updateChunks(me.x, me.z);
+  const bob = (p: THREE.Object3D, a: number, phase: number) => { p.position.y = Math.sin(time * 2 + phase) * .12; p.rotation.set(Math.sin(time * 1.6 + phase) * .03, -a, Math.sin(time * 1.2 + phase) * .02, 'YXZ'); };
+  ship.group.position.set(me.x, 0, me.z); bob(ship.group, me.a, 0); ship.group.updateMatrixWorld();
+  others.forEach((o, n) => {
+    const p = o.group.position;
+    for (const i of islandsNear()) if (Math.hypot(p.x - i.x, p.z - i.z) < i.r + 14) { o.a += turnTo(o.a, Math.atan2(p.z - i.z, p.x - i.x)) * dt * 2; break; }
+    p.x += Math.cos(o.a) * o.v * dt; p.z += Math.sin(o.a) * o.v * dt; bob(o.group, o.a, n + 1);
+    if (Math.hypot(p.x - me.x, p.z - me.z) > 170) place(o, false);
+  });
+  wakeT -= dt;
+  if (wakeT <= 0 && me.v > 2) {
+    const w = wake[wakeNext++ % wake.length]; wakeT = .1; w.life = 1; w.mesh.visible = true;
+    w.mesh.position.set(me.x - Math.cos(me.a) * 5 + (Math.random() - .5), .08, me.z - Math.sin(me.a) * 5 + (Math.random() - .5));
+  }
+  for (const w of wake) if (w.life > 0) { w.life -= dt / 2.5; w.mesh.scale.setScalar(2 - w.life); (w.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, w.life * .7); w.mesh.visible = w.life > 0; }
+
+  // the sea follows the ship; sliding the texture keeps the waves still in the world
+  sea.position.set(me.x, 0, me.z); seaTex.offset.set((me.x / TILE) % 1, (-me.z / TILE) % 1);
+  const want = new THREE.Vector3(me.x - Math.cos(me.a) * 22, 17, me.z - Math.sin(me.a) * 22);
+  camera.position.lerp(want, Math.min(1, dt * 3));
+  camera.lookAt(me.x + Math.cos(me.a) * 7, 1, me.z + Math.sin(me.a) * 7);
+
+  const here = portHere();
+  if (served && here !== served) served = null;
+  const can = !!here && here !== served && !load;
+  $('cargo').hidden = !can; if (can) $('cargo').textContent = cargo.length ? '📦⬇️' : '📦⬆️';
+  const to = ports[dest];
+  $('arrow').style.background = '#' + to.color.toString(16).padStart(6, '0');
+  $('arrow').style.transform = `rotate(${turnTo(me.a, Math.atan2(to.dock.z - me.z, to.dock.x - me.x))}rad)`;
+}
+
+// ---- ship cards ----
+function portraits() {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(400, 300);
+  const cam = new THREE.PerspectiveCamera(35, 4 / 3, .1, 100); cam.lookAt(0, 0, 0);
+  SHIPS.forEach((s, i) => {
+    const sc = new THREE.Scene(), g = makeShip(s.kind).group; sc.add(...lights(), g);
+    const ball = new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere());
+    cam.position.set(9, 6, 11).setLength(ball.radius * 3.1).add(ball.center); cam.lookAt(ball.center); r.render(sc, cam);
+    const b = document.createElement('button'), img = new Image(); img.src = r.domElement.toDataURL(); img.alt = '';
+    b.append(img, s.name); b.addEventListener('click', () => start(i)); $('pick').append(b);
+  });
+  r.dispose(); r.forceContextLoss();
+}
+void loaded.then(portraits);
+
+let last = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (playing) { update(dt); renderer.render(scene, camera); }
+});
+(window as any).__ahoy = { music, me, ports: () => ports, update, render: () => renderer.render(scene, camera), stop: () => renderer.setAnimationLoop(null), view: (x: number, y: number, z: number) => { camera.position.set(me.x + x, y, me.z + z); camera.lookAt(me.x, 1.5, me.z); renderer.render(scene, camera); } };

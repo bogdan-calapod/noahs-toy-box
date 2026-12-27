@@ -40,7 +40,19 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - Sounds are synth placeholders; the owner will supply recordings.
 - Rejected: hand-built furry realistic models (the owner found them creepy).
 
-## Web previews (private claude.ai artifacts)
+### ship-ahoy (three.js)
+- Four pirate-style ships (small, medium, large, ghost), container ship or fishing boat; steer left/right, go/stop, horn.
+- Two port islands (red and blue lighthouses) placed at random each game; scenery islands are generated in chunks around the ship, so the sea is endless.
+- The big box button appears inside the buoy ring: load when empty, unload when full. The round arrow points to the next port.
+- Other ships pass through the player, like the traffic in Vroom Choo.
+- Ships and buoys are from Kenney "Watercraft Kit" 2.1 (CC0, licence in `src/models/`), texture stripped and `colormap.png` applied in code.
+- Pirate ships, island props, piers and some traffic are from Kenney "Pirate Kit" 2.1 (CC0) in `src/models/pirate/`, which has its own colormap.
+- Background music at 30% volume: the owner's full 80 minute `pirate.mp3`, re-encoded to 48 kbps mono (`games/ship-ahoy/music.mp3`, ~29 MB, a separate file, never inlined). Horn and loading sounds are synth placeholders.
+
+Every hold-to-leave home button fills from the bottom while held.
+
+## Web previews
+- "Noah's Toy Box" multi-file artifact = the whole `dist/` folder (home screen plus games). (private claude.ai artifacts)
 Single-file builds of one game each; the toy box button is disabled in them.
 - Vroom Choo: https://claude.ai/artifact/NMfjVovekaxfce8otf1pyU
 - My Pet: https://claude.ai/artifact/QXiUVjc3xqaoreapJ6thBD
