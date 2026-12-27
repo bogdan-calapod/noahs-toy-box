@@ -1,0 +1,16 @@
+{
+  "name": "noahs-toy-box",
+  "private": true,
+  "scripts": {
+    "build": "tsc && node scripts/build.js",
+    "apk": "npm run build && android/build.sh"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

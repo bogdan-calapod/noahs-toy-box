@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Noah's Toy Box</title>
+<style>
+html,body{margin:0;height:100%;background:#1677e6;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+main{min-height:100%;display:flex;flex-wrap:wrap;gap:4vw;align-items:center;justify-content:center;padding:4vh 4vw;box-sizing:border-box}
+a{display:flex;flex-direction:column;align-items:center;gap:3vh;width:min(28vw,60vh);padding:5vh 0;border-radius:32px;text-decoration:none;color:#223;font-weight:bold;font-size:max(20px,6vh);box-shadow:0 8px 0 rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent}
+a:active{transform:translateY(5px)}
+img{width:60%;border-radius:20%}
+</style></head>
+<body><main id="m"></main>
+<script src="games.js"></script>
+<script>
+for (const g of window.GAMES) {
+  const a = document.createElement('a'), img = document.createElement('img'), label = document.createElement('span');
+  a.href = `${g.id}/index.html`; a.style.background = g.color;
+  img.src = `${g.id}/icon.png`; img.alt = ''; label.textContent = g.name;
+  a.append(img, label); document.getElementById('m').append(a);
+}
+</script></body></html>
