@@ -2,7 +2,12 @@ name: Internal Build and Submit | Android
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'deploy/**'
+      - '.github/workflows/web-deploy.yml'
+      - 'launcher/_headers'
   workflow_dispatch:
     inputs:
       upload:

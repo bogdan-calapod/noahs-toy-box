@@ -19,10 +19,10 @@ Update the relevant section and add a line to the log; prune what is no longer t
 ## Layout
 - `launcher/` selection screen (`games.js` lists the games)
 - `games/<id>/` one game: `index.html`, `icon.png`, `src/game.ts`
-- `android/` WebView shell. `build.sh` makes a sideload APK; `build.gradle` makes the Play AAB. Icon: blocks N-T-B, in `android/res/mipmap-*` (512 px Play copy in `android/play-store-icon-512.png`). Package id `com.noah.toybox` (the old `ro.family.kidrails` sideload is a separate app).
+- `android/` WebView shell. `build.sh` makes a sideload APK; `build.gradle` makes the Play AAB. Icon: blocks N-T-B, in `android/res/mipmap-*` (512 px Play copy in `android/play-store-icon-512.png`, banner `android/play-feature-graphic-1024x500.png`; store listing was set via the Play API on 2026-12-28). Package id `com.noah.toybox` (the old `ro.family.kidrails` sideload is a separate app).
 - `scripts/build.js` builds everything into `dist/`
 - `npm run build` for the web, `npm run apk` (sideload) or `npm run aab` (Play) for Android. Bump the manifest versionName for each release.
-- Play internal track: push a `v*` tag or run the "Internal Build and Submit" workflow (`.github/workflows/android-submission.yml`). Secrets: `SERVICE_ACCOUNT_JSON`, `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`. CI sets versionCode to the run number. Play signs with its own key; `family.keystore` is only the upload key. The first release must be uploaded by hand in Play Console: run the workflow with "upload" off and download the `app-aab` artifact.
+- Play internal track: every push to `main` (except docs/deploy/web-only files) or run the "Internal Build and Submit" workflow (`.github/workflows/android-submission.yml`). Secrets: `SERVICE_ACCOUNT_JSON`, `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`. CI sets versionCode to the run number. Play signs with its own key; `family.keystore` is only the upload key. The first release must be uploaded by hand in Play Console: run the workflow with "upload" off and download the `app-aab` artifact.
 - `android/family.keystore` is **not** committed. Updates must be signed with the same key.
 
 ## Games
@@ -61,7 +61,7 @@ Single-file builds of one game each; the toy box button is disabled in them.
 ## Web deploy
 - https://toybox.noahbox.org is served by LXC CT 123 `toybox` (nginx, 192.168.1.196) on the Proxmox host .188, behind Caddy in CT 101.
 - Redeploy: `deploy/deploy.sh` (`--build` to rebuild first). Cache rules are in `deploy/nginx-toybox.conf`.
-- Later move to Cloudflare Pages: `.github/workflows/web-deploy.yml` and `launcher/_headers` are ready. Pages rejects files over 25 MiB, so that workflow shrinks the music to 32 kbps.
+- Moving to Cloudflare Pages: `.github/workflows/web-deploy.yml` deploys on every push to `main` (needs secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`); `launcher/_headers` has the cache rules. Pages rejects files over 25 MiB, so that workflow shrinks the music to 32 kbps.
 
 ## Log
 - 2026-12-25 Vroom Choo built: 2D, then 3D, car steering, loops, APK.
@@ -70,3 +70,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-27 New app icon (toy blocks N T B).
 - 2026-12-28 Target API 36 (Play requires it). Gradle-only overlay `android/AndroidManifest.release.xml` keeps back-does-nothing and landscape lock.
 - 2026-12-27 Web deploy to toybox.noahbox.org in LXC CT 123; Cloudflare Pages workflow kept for later.
+- 2026-12-28 Both pipelines run on push to main: Play internal build, and web to Cloudflare Pages (domain still to be pointed at Pages).

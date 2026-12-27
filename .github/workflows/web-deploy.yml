@@ -2,7 +2,12 @@ name: Deploy Web | toybox.noahbox.org
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'deploy/**'
+      - 'android/**'
+      - '.github/workflows/android-submission.yml'
   workflow_dispatch:
 
 permissions:
@@ -31,6 +36,13 @@ jobs:
           ffmpeg -loglevel error -i "$f" -ac 1 -b:a 32k "$f.small"
           mv "$f.small" "$f"
           if [ -n "$(find dist -type f -size +25M)" ]; then echo "file over 25 MiB"; exit 1; fi
+      - name: Create Pages project if missing
+        uses: cloudflare/wrangler-action@v3
+        continue-on-error: true
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create noahs-toy-box --production-branch=main
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
