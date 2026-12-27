@@ -109,6 +109,9 @@ const held = new Map<number, -1 | 1>(); // pointer id -> steering direction
 const steer = () => Math.sign([...held.values()].reduce((a: number, b) => a + b, 0));
 let stars: { x: number; y: number; wait: number }[] = [];
 let ramps: { x: number; y: number; a: number }[] = [];
+// other cars: scenery that moves; they can be dodged or driven straight through
+let traffic: { i: number; lane: number; speed: number }[] = [];
+const TRAFFIC = ['#f5f5f5', '#ffc400', '#ff4fb0', '#16c2c2', '#7a5230'];
 const LANE = 40;
 type Loop = { x: number; y: number; a: number; r: number; i: number };
 let loops: Loop[] = [];
@@ -139,6 +142,8 @@ function start() {
   stars = car ? Array.from({ length: 14 }, (_, n) => ({ ...offset(Math.floor((n + .5) * m.length / 14), [-34, 0, 34, 0][n % 4]), wait: 0 })).filter(s => loops.every(l => Math.hypot(l.x - s.x, l.y - s.y) > l.r + 60)) : [];
   view3d.load(track.theme, R.alt ? [R.main, R.alt] : [R.main], track.stations.map(([ci, n]) => [R.main[R.at[ci]], n]), veh, ramps, loops);
   view3d.setStars(stars);
+  traffic = car ? TRAFFIC.map((_, n) => ({ i: (idx + (n + .6) * m.length / TRAFFIC.length) % m.length, lane: n % 2 ? 30 : -30, speed: 90 + (n % 3) * 20 })) : [];
+  view3d.setTraffic(car ? TRAFFIC : []);
 }
 
 function update(dt: number) {
@@ -146,6 +151,10 @@ function update(dt: number) {
   const target = going ? veh.speed * (turbo ? 1.7 : 1) : 0;
   speed += Math.max(-260 * dt, Math.min(120 * dt, target - speed));
   doors = Math.max(0, doors - dt);
+  for (const t of traffic) {
+    const a = R.main[Math.floor(t.i)], b = R.main[(Math.floor(t.i) + 1) % R.main.length];
+    t.i = (t.i + t.speed * dt / (Math.hypot(b.x - a.x, b.y - a.y) || 1)) % R.main.length;
+  }
   if (inLoop) {
     // no stopping upside down: the car keeps a minimum speed until it is out
     theta += Math.max(speed, 270) * dt / inLoop.r;
@@ -208,6 +217,13 @@ function carPose() {
   }
   const p = along(0);
   return { x: p.x - Math.sin(p.a) * lane, y: p.y + Math.cos(p.a) * lane, a: p.a + steer() * (speed > 0 ? .22 : 0) };
+}
+
+function trafficPose(t: { i: number; lane: number }) {
+  const j = Math.floor(t.i), f = t.i - j, a = R.main[j], b = R.main[(j + 1) % R.main.length], h = Math.atan2(b.y - a.y, b.x - a.x);
+  const x = a.x + (b.x - a.x) * f - Math.sin(h) * t.lane, y = a.y + (b.y - a.y) * f + Math.cos(h) * t.lane;
+  const lift = Math.max(0, ...ramps.map(r => 15 * (1 - Math.hypot(r.x - x, r.y - y) / 70)));
+  return { x, y, a: h, lift };
 }
 
 // ---------- drawing ----------
@@ -334,6 +350,7 @@ function drawPlay() {
   const bar = 120 * U;
   const car = veh.kind === 'car';
   const poses = car ? [carPose()] : Array.from({ length: veh.cars }, (_, i) => along(i * 63));
+  view3d.moveTraffic(traffic.map(trafficPose));
   view3d.render(dtLast, poses, speed, doors > 0, cam, R.alt ? R.main[R.fork] : null, useAlt, inLoop ? inLoop.r * (1 - Math.cos(theta)) + 1 : Math.sin(Math.PI * hop) * 42, stars.map(s => !s.wait), inLoop ? { ...inLoop, theta } : null,
     loops.find(l => l === inLoop || Math.hypot(l.x - poses[0].x, l.y - poses[0].y) < 230) ?? null);
   if (car) {

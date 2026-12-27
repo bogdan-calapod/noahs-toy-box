@@ -40,6 +40,17 @@ function wheel(r: number, x: number, z: number, p: THREE.Object3D, wheels: THREE
 
 const glass = () => mat('#16324a', .15, .6);
 
+/** A pair of sliding leaves in front of a lit doorway, so an open door is obvious on any livery. */
+function door(g: THREE.Group, doors: THREE.Object3D[], x: number, y: number, z: number, h: number, color: THREE.Material) {
+  const side = Math.sign(z);
+  box(8.4, h, .5, mat('#ffd36b', .5, 0, true), x, y, z + side * .2, g);
+  for (const s of [-1, 1]) {
+    const leaf = new THREE.Group(); leaf.position.set(x + s * 2.2, y, z + side * .9); leaf.userData = { s, x };
+    g.add(leaf); doors.push(leaf);
+    box(4.3, h + .6, .7, color, 0, 0, 0, leaf); box(2.6, h * .4, .9, glass(), 0, h * .2, 0, leaf);
+  }
+}
+
 export function buildUnit(v: Vehicle, i: number, wheels: THREE.Object3D[], doors: THREE.Object3D[]): THREE.Group {
   const g = new THREE.Group(), head = i === 0, tail = i === v.cars - 1;
   const paint = mat(v.body, .35, .25), trim = mat(v.stripe, .4, .2), accent = mat(v.nose, .4, .2), dark = mat('#2a2d33', .7, .5), steel = mat('#8d949e', .35, .8);
@@ -64,7 +75,7 @@ export function buildUnit(v: Vehicle, i: number, wheels: THREE.Object3D[], doors
       cyl(3.2, 12, dark, 27, 37, 0, g, 'y', 2.6); cyl(4.4, 3, dark, 27, 44, 0, g);
       for (const x of [2, 14]) { cyl(4, 6, boiler, x, 34, 0, g); mesh(new THREE.SphereGeometry(4, 16, 10), mat(v.stripe, .25, .9), x, 37, 0, g); }
       box(20, 24, 27, paint, -20, 25, 0, g); box(25, 3, 30, dark, -20, 39, 0, g);
-      for (const z of [-13.7, 13.7]) box(10, 8, .6, glass(), -20, 30, z, g);
+      for (const z of [-13.5, 13.5]) door(g, doors, -20, 25, z, 20, accent);
       body([[30, 4], [40, 4], [31, 16], [30, 16]], 24, accent, g, 1);
       cyl(2.6, 4, mat('#fff3b0', .2, 0, true), 35, 31, 0, g, 'x');
       for (const z of [-11.5, 11.5]) {
@@ -76,7 +87,8 @@ export function buildUnit(v: Vehicle, i: number, wheels: THREE.Object3D[], doors
     }
     body([[-27, 12], [27, 12], [27, 27], [-27, 27]], 24, mat(i === 1 ? v.body : '#2f5d46', .5, .2), g);
     if (i === 1) for (let n = 0; n < 14; n++) mesh(new THREE.DodecahedronGeometry(5), mat('#17181b', .9), -20 + (n % 7) * 6.5, 28, n < 7 ? -4 : 4, g);
-    else { box(58, 4, 26, dark, 0, 29, 0, g); for (let x = -20; x <= 20; x += 10) for (const z of [-12.3, 12.3]) box(7, 8, .6, mat('#ffe9a8', .3, 0, true), x, 21, z, g); }
+    else { box(58, 4, 26, dark, 0, 29, 0, g); for (let x = -10; x <= 10; x += 10) for (const z of [-12.3, 12.3]) box(7, 8, .6, mat('#ffe9a8', .3, 0, true), x, 21, z, g);
+      for (const x of [-20, 20]) for (const z of [-12, 12]) door(g, doors, x, 20, z, 15, accent); }
     for (const x of [-20, -10, 10, 20]) for (const z of [-11, 11]) wheel(5, x, z, g, wheels);
     return g;
   }
@@ -87,20 +99,18 @@ export function buildUnit(v: Vehicle, i: number, wheels: THREE.Object3D[], doors
   if (diesel) {
     body([[-L, 11], [L, 11], [L, 25], [L - 4, 28], [-6, 28], [-6, 11]], 20, paint, g);
     body([[-L, 11], [-6, 11], [-6, 36], [-L + 3, 36], [-L, 32]], 26, paint, g);
-    for (const z of [-13.2, 13.2]) box(16, 8, .6, glass(), -17, 29, z, g);
+    for (const z of [-13, 13]) { box(7, 8, .6, glass(), -23, 29, z, g); door(g, doors, -13, 24, z, 20, accent); }
     box(.8, 8, 18, glass(), -6, 29, 0, g); box(2, 9, 21, accent, L, 17, 0, g);
     for (let x = 2; x < 24; x += 7) { box(3, 1, 16, dark, x, 28.5, 0, g); box(3, 9, 21, dark, x, 19, 0, g); }
     box(56, 2.5, 25, trim, 0, 13, 0, g);
   } else {
     body([[-L, 11], [L, 11], [L, 18], [L - front, 34], [-L + back, 34], [-L, 18]], 24, paint, g, 3.5);
+    // tapered ends have no room for a door
+    const doorX = v.kind === 'metro' ? [-13, 13] : fast && head ? [-17] : fast && tail ? [17] : [-18, 18];
     for (const z of [-12.1, 12.1]) {
       box(52, 2.4, .5, trim, 0, 16.5, z, g);
-      const from = -L + 6 + back, to = L - 6 - front;
-      for (let x = from + 3; x <= to - 3; x += 9) box(6.5, 7, .7, glass(), x, 26, z, g);
-      if (v.kind === 'metro') for (const x of [-13, 13]) {
-        const d = new THREE.Group(); d.position.set(x, 21.5, z * 1.03); g.add(d);
-        for (const s of [-1, 1]) { const leaf = new THREE.Group(); leaf.position.x = s * 3; leaf.userData.s = s; d.add(leaf); box(5.8, 18, .8, accent, 0, 0, 0, leaf); box(3.5, 7, 1, glass(), 0, 4, 0, leaf); doors.push(leaf); }
-      }
+      for (let x = -L + 9 + back; x <= L - 9 - front; x += 9) if (doorX.every(d => Math.abs(d - x) > 8)) box(6.5, 7, .7, glass(), x, 26, z, g);
+      for (const x of doorX) door(g, doors, x, 22, z, 18, v.kind === 'metro' ? accent : trim);
     }
     box(36 - (front + back) / 3, 3, 14, steel, (back - front) / 3, 35, 0, g);
     for (const s of [head ? 1 : 0, tail ? -1 : 0]) {
@@ -156,8 +166,30 @@ function instances(geo: THREE.BufferGeometry, m: THREE.Material, at: [number, nu
   o.castShadow = o.receiveShadow = true; parent.add(o);
 }
 
+type Spot = { x: number; y: number; a: number; name: string };
+/** Find room for each platform: along the track, beside it, clear of every line and other platform. */
+function placeStations(main: P[], all: P[], stations: [P, string][]): Spot[] {
+  const out: Spot[] = [];
+  for (const [p, name] of stations) {
+    const start = main.reduce((best, q, i) => Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(main[best].x - p.x, main[best].y - p.y) ? i : best, 0);
+    search: for (let k = 0; k < main.length; k += 2) for (const dir of [1, -1]) {
+      const i = (start + k * dir + main.length) % main.length, b = main[(i + 1) % main.length], q = main[i];
+      const a = Math.atan2(b.y - q.y, b.x - q.x), c = Math.cos(a), s = Math.sin(a);
+      for (const dist of [50, 58, 68]) for (const side of c >= 0 ? [-1, 1] : [1, -1]) {
+        const x = q.x - s * dist * side, y = q.y + c * dist * side;
+        const onTrack = all.some(t => Math.abs((t.x - x) * c + (t.y - y) * s) < 108 && Math.abs((t.y - y) * c - (t.x - x) * s) < 43);
+        if (!onTrack && out.every(o => Math.hypot(o.x - x, o.y - y) > 200)) { out.push({ x, y, a, name }); break search; }
+      }
+    }
+  }
+  return out;
+}
+
 function buildWorld(theme: Theme, paths: P[][], stations: [P, string][], road: boolean, ramps: { x: number; y: number; a: number }[], loops: Loop[]) {
-  const g = new THREE.Group(), all = paths.flat();
+  const g = new THREE.Group(), track = paths.flat();
+  const places = road ? [] : placeStations(paths[0], track, stations);
+  // scenery keeps off the platforms as well as the track
+  const all = [...track, ...places.flatMap(p => [-60, 0, 60].map(d => ({ x: p.x + Math.cos(p.a) * d, y: p.y + Math.sin(p.a) * d })))];
   seed = 11 + theme.length * 97;
   const ground = { toy: ['#c89b6a', '#bd8f5e', '#d2a878'], desert: ['#d9a866', '#c99655', '#e8bd80'], snow: ['#e9f0f7', '#dbe6f0', '#ffffff'], beach: ['#e6cf94', '#d9c084', '#f2dfab'], tunnel: ['#43474f', '#3a3e45', '#4d525b'], country: ['#6f9a3c', '#5f8a31', '#86ad48'], mountain: ['#5d8049', '#4e7040', '#779a5c'], race: ['#5c9c3a', '#4f8d31', '#70b14b'], city: ['#9a9c9f', '#8d9093', '#a9abae'] }[theme];
   const floor = mesh(new THREE.PlaneGeometry(7000, 7000), new THREE.MeshStandardMaterial({ map: speckle(ground[0], ground, 24), roughness: 1 }), 1000, -.5, 560, g);
@@ -270,13 +302,13 @@ function buildWorld(theme: Theme, paths: P[][], stations: [P, string][], road: b
     mesh(new THREE.SphereGeometry(11, 16, 12), mat('#e8342a', .4), 0, l.r * 2 + 40, 0, k);
   }
 
-  for (const [p, name] of stations) {
-    const side = -1, z = p.y + side * 52;
-    box(170, 9, 36, mat('#c9c4b8', .9), p.x, 4.5, z, g);
-    for (const s of [-70, 70]) box(5, 48, 5, mat('#394150', .5, .6), p.x + s, 32, z + side * 8, g);
-    box(166, 5, 34, mat('#b0413a', .6), p.x, 58, z + side * 8, g);
+  for (const { x, y, a, name } of places) {
+    const k = new THREE.Group(); k.position.set(x, 0, y); k.rotation.y = -a; g.add(k);
+    box(160, 7, 34, mat('#c9c4b8', .9), 0, 3.5, 0, k);
+    for (const s of [-66, 66]) box(5, 48, 5, mat('#394150', .5, .6), s, 31, 0, k);
+    box(156, 5, 30, mat('#b0413a', .6), 0, 56, 0, k);
     const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(384, 96, c => { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(0, 0, 384, 96, 24); c.fill(); c.fillStyle = '#1d3a8a'; c.font = 'bold 52px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, 192, 50); }) }));
-    sign.position.set(p.x, 82, z + side * 8); sign.scale.set(76, 19, 1); g.add(sign);
+    sign.position.set(x, 80, y); sign.scale.set(76, 19, 1); g.add(sign);
   }
   return g;
 }
@@ -295,6 +327,7 @@ export class View {
   marker: THREE.Mesh;
   look = new THREE.Vector3();
   veh!: Vehicle;
+  traffic: THREE.Group[] = [];
   stars: THREE.Mesh[] = [];
   spots: { x: number; y: number }[] = [];
   open = 0; puffT = 0; snap = true;
@@ -319,6 +352,17 @@ export class View {
     const shape = new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 6 : 13, a = i * Math.PI / 5 + Math.PI / 2; return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r); }));
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 4, bevelEnabled: false }).translate(0, 0, -2);
     this.stars = at.map(p => { const s = mesh(geo, mat('#ffcc00', .3, .4, true), p.x, 20, p.y); this.scene.add(s); return s; });
+  }
+
+  setTraffic(colors: string[]) {
+    this.scene.remove(...this.traffic);
+    this.traffic = colors.map((body, i) => {
+      const u = buildUnit({ kind: 'car', name: '', body, stripe: '#ffffff', nose: i % 2 ? '#2b2f36' : body, cars: 1, speed: 0 }, 0, this.wheels, []);
+      this.scene.add(u); return u;
+    });
+  }
+  moveTraffic(at: { x: number; y: number; a: number; lift: number }[]) {
+    at.forEach((p, i) => { this.traffic[i].position.set(p.x, p.lift, p.y); this.traffic[i].rotation.y = -p.a; });
   }
 
   /** Portrait of a vehicle for the menu. */
@@ -353,7 +397,7 @@ export class View {
     this.stars.forEach((s, i) => { s.visible = visible[i]; s.rotation.y += dt * 2.5; });
     for (const w of this.wheels) w.rotation.z -= speed * dt / w.userData.r;
     this.open += ((doorsOpen ? 1 : 0) - this.open) * Math.min(1, dt * 5);
-    for (const d of this.doors) d.position.x = d.userData.s * (3 + this.open * 4.6);
+    for (const d of this.doors) d.position.x = d.userData.x + d.userData.s * (2.2 + this.open * 4);
 
     const h = poses[0];
     if (this.veh.steam && (this.puffT += dt * (1.5 + speed / 25)) > 1) {
