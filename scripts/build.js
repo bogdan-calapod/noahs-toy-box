@@ -6,5 +6,5 @@ for (const id of fs.readdirSync('games')) {
   fs.mkdirSync(`dist/${id}`, { recursive: true });
   fs.copyFileSync(`games/${id}/index.html`, `dist/${id}/index.html`);
   fs.copyFileSync(`games/${id}/icon.png`, `dist/${id}/icon.png`);
-  esbuild.buildSync({ entryPoints: [`games/${id}/src/game.ts`], bundle: true, minify: true, loader: { '.mp3': 'dataurl' }, outfile: `dist/${id}/game.js` });
+  esbuild.buildSync({ entryPoints: [`games/${id}/src/game.ts`], bundle: true, minify: true, loader: { '.mp3': 'dataurl', '.png': 'dataurl', '.glb': 'binary' }, outfile: `dist/${id}/game.js` });
 }

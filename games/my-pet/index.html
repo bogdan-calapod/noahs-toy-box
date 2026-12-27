@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>My Pet</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#ffd9a8;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+button{border:0;padding:0;border-radius:24%;background:#fff;box-shadow:0 .8vh 0 rgba(0,0,0,.22);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active,button.on{transform:translateY(.5vh);background:#ffd23e}
+#pick{position:fixed;inset:0;display:flex;flex-wrap:wrap;align-content:center;gap:2vw;padding:0 4vw;align-items:center;justify-content:center;background:#ffcf8a}
+#pick button{width:12.5vw;height:40vh;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:5vh;font-weight:bold}
+#pick img{width:100%;aspect-ratio:1}
+#box{position:fixed;left:2vh;top:2vh;width:14vh;height:14vh;font-size:8vh;z-index:2}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#hud button{pointer-events:auto;width:16vh;height:16vh;font-size:9vh}
+#stats{position:absolute;top:2vh;left:20vh;right:20vh;display:flex;justify-content:center;gap:2vw}
+.stat{display:flex;align-items:center;gap:1vh;background:rgba(255,255,255,.85);border-radius:9vh;padding:1vh 2vh;font-size:6vh}
+.bar{width:12vw;height:4vh;border-radius:4vh;background:#ddd;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4vh}
+.low{animation:pulse .7s infinite alternate}
+@keyframes pulse{to{transform:scale(1.12);background:#ffd0d0}}
+#actions{position:absolute;right:2vh;top:2vh;bottom:2vh;display:flex;flex-direction:column;justify-content:space-between}
+#tray{position:absolute;left:0;right:20vh;bottom:2vh;display:flex;justify-content:center;gap:3vw}
+#home{position:absolute;left:2vh;top:2vh}
+</style></head>
+<body>
+<canvas id="gl"></canvas>
+<div id="pick"></div>
+<button id="box">🧸</button>
+<div id="hud">
+  <button id="home">🏠</button>
+  <div id="stats"></div>
+  <div id="actions"></div>
+  <div id="tray"></div>
+</div>
+<script src="game.js"></script>
+</body></html>

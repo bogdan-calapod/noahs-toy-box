@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "build": "tsc && node scripts/build.js",
-    "apk": "npm run build && android/build.sh"
+    "apk": "npm run build && android/build.sh",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "three": "^0.188.0"

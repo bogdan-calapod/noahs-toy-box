@@ -15,5 +15,8 @@ A small offline Android app holding simple games for a young child. No ads, no t
 2. Add it to `launcher/games.js`.
 3. Give it a button back to `../index.html`.
 
+## Commits
+`npm ci` enables a hook that rejects commits without an `AGENTS.md` update (skip with `--no-verify`).
+
 ## Signing key
 `android/family.keystore` is not committed. Back it up: updates must be signed with the same key.

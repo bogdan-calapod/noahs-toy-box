@@ -1,0 +1,9 @@
+#!/bin/sh
+# Every commit must also update AGENTS.md, so the next session has current context.
+# Merges are exempt. For a truly trivial commit: git commit --no-verify
+git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
+if ! git diff --cached --name-only | grep -qx 'AGENTS.md'; then
+  echo "Commit rejected: AGENTS.md is not part of this commit." >&2
+  echo "Record what changed or was decided in AGENTS.md, then 'git add AGENTS.md'." >&2
+  exit 1
+fi
