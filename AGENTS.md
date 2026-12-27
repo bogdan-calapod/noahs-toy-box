@@ -71,3 +71,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 Target API 36 (Play requires it). Gradle-only overlay `android/AndroidManifest.release.xml` keeps back-does-nothing and landscape lock.
 - 2026-12-27 Web deploy to toybox.noahbox.org in LXC CT 123; Cloudflare Pages workflow kept for later.
 - 2026-12-28 Both pipelines run on push to main: Play internal build, and web to Cloudflare Pages (domain still to be pointed at Pages).
+- 2026-12-28 Web deploy workflow: ffmpeg needs an explicit -f mp3 for the shrunken music.

@@ -33,7 +33,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           f=dist/ship-ahoy/music.mp3
-          ffmpeg -loglevel error -i "$f" -ac 1 -b:a 32k "$f.small"
+          ffmpeg -loglevel error -i "$f" -ac 1 -b:a 32k -f mp3 "$f.small"
           mv "$f.small" "$f"
           if [ -n "$(find dist -type f -size +25M)" ]; then echo "file over 25 MiB"; exit 1; fi
       - name: Create Pages project if missing
