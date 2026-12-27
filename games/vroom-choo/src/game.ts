@@ -1,3 +1,6 @@
+import trainHorn from './sounds/train-horn.mp3';
+import carHorn from './sounds/car-horn.mp3';
+import metroLoop from './sounds/metro-loop.mp3';
 import { View, type Vehicle, type P, type Theme } from './view3d';
 type Kind = Vehicle['kind'];
 
@@ -86,12 +89,37 @@ function tone(freq: number, dur: number, type: OscillatorType = 'square', vol = 
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
 }
-function horn(k: Kind) {
-  if (k === 'car') { tone(440, .18); tone(440, .3, 'square', .08, .22); }
-  else if (k === 'train') { [311, 370, 466].forEach(f => tone(f, .9, 'sawtooth', .05)); }
-  else if (k === 'rail') { tone(370, .35, 'sawtooth'); tone(494, .6, 'sawtooth', .08, .35); }
-  else { tone(523, .3, 'triangle', .2); tone(392, .5, 'triangle', .2, .3); }
+
+// ---------- recorded sounds (inlined by the build, so they work from file://) ----------
+const clips = new Map<string, Promise<AudioBuffer>>();
+function clip(url: string) {
+  ac ??= new AudioContext();
+  let c = clips.get(url);
+  if (!c) { c = ac.decodeAudioData(Uint8Array.from(atob(url.split(',')[1]), ch => ch.charCodeAt(0)).buffer); clips.set(url, c); }
+  return c;
 }
+async function play(url: string, volume: number, loop = false) {
+  const buffer = await clip(url), a = ac!;
+  if (a.state === 'suspended') void a.resume();
+  const src = a.createBufferSource(), gain = a.createGain();
+  src.buffer = buffer; src.loop = loop; gain.gain.value = volume;
+  src.connect(gain).connect(a.destination); src.start();
+  return { src, gain };
+}
+const horn = (k: Kind) => void play(k === 'car' ? carHorn : trainHorn, .9);
+
+/** Metro interior noise behind every train ride; louder the faster it goes. */
+let ride: ReturnType<typeof play> | null = null;
+function ambience() {
+  const wanted = mode === 'play' && veh.kind !== 'car';
+  if (wanted && !ride) ride = play(metroLoop, 0, true);
+  const current = ride;
+  if (!current) return;
+  if (!wanted) { ride = null; void current.then(r => r.src.stop()); return; }
+  void current.then(r => r.gain.gain.setTargetAtTime(.12 + Math.min(1, speed / 200) * .5, ac!.currentTime, .3));
+}
+// silence everything when the app goes to the background
+document.addEventListener('visibilitychange', () => { if (ac) void (document.hidden ? ac.suspend() : ac.resume()); });
 const chime = () => [659, 523, 784].forEach((f, i) => tone(f, .35, 'sine', .2, i * .22));
 
 // ---------- state ----------
@@ -206,8 +234,9 @@ function update(dt: number) {
     if (l) { inLoop = l; theta = 0; lane = -LOOP_SHIFT; tone(300, .5, 'sine', .15); tone(450, .5, 'sine', .15, .25); tone(600, .8, 'sine', .15, .5); break; }
   }
   if (trail.length > 1500) trail.splice(0, trail.length - 1200);
+  // trains have the recorded ride loop; cars keep a synthetic engine note
   clack += speed * dt;
-  if (clack > 90) { clack = 0; if (veh.kind === 'car') tone(70 + speed / 4, .09, 'sawtooth', .025); else { tone(95, .04, 'square', .04); tone(80, .04, 'square', .04, .07); } }
+  if (clack > 90) { clack = 0; if (veh.kind === 'car') tone(70 + speed / 4, .09, 'sawtooth', .025); }
 }
 
 function carPose() {
@@ -425,7 +454,7 @@ let last = performance.now();
 function frame(now: number) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (homeHeld && now - homeHeld > 1000) { homeHeld = 0; mode = 'vehicle'; going = false; }
-  dtLast = dt; update(dt); draw();
+  dtLast = dt; update(dt); draw(); ambience();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
