@@ -1,0 +1,63 @@
+name: Internal Build and Submit | Android
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Upload to Google Play (turn off for the very first build, which you upload by hand)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-internal
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Decode upload keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+      - name: Build AAB
+        working-directory: android
+        run: |
+          gradle bundleRelease \
+            -PversionCode=${{ github.run_number }} \
+            -Pkeystore="$RUNNER_TEMP/upload.keystore" \
+            -PkeystorePassword='${{ secrets.KEYSTORE_PASSWORD }}' \
+            -PkeyAlias='${{ secrets.KEY_ALIAS }}'
+      - name: Keep the AAB as a download
+        uses: actions/upload-artifact@v5
+        with:
+          name: app-aab
+          path: android/build/outputs/bundle/release/*.aab
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload to Google Play (Internal Testing)
+        if: github.event_name != 'workflow_dispatch' || inputs.upload
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.SERVICE_ACCOUNT_JSON }}
+          packageName: com.noah.toybox
+          releaseFiles: android/build/outputs/bundle/release/*.aab
+          track: internal
+          status: completed

@@ -1,4 +1,4 @@
-package ro.family.kidrails;
+package com.noah.toybox;
 
 import android.app.Activity;
 import android.os.Bundle;

@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build": "tsc && node scripts/build.js",
+    "aab": "npm run build && cd android && gradle bundleRelease",
     "apk": "npm run build && android/build.sh",
     "prepare": "git config core.hooksPath .githooks || true"
   },

@@ -4,3 +4,6 @@ android/out/
 *.apk
 *.idsig
 *.keystore
+
+android/build/
+android/.gradle/

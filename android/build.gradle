@@ -1,0 +1,39 @@
+// Single-module app. Reuses the sideload layout: manifest, java/, res/ and ../dist (run `npm run build` first).
+// Release: gradle bundleRelease -PversionCode=N [-Pkeystore=path -PkeystorePassword=.. -PkeyAlias=..]
+plugins { id 'com.android.application' version '8.9.1' }
+
+def manifestText = file('AndroidManifest.xml').text
+def manifestVersionName = (manifestText =~ /versionName="([^"]+)"/)[0][1]
+def manifestVersionCode = (manifestText =~ /versionCode="(\d+)"/)[0][1] as int
+
+android {
+    namespace 'com.noah.toybox'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.noah.toybox'
+        minSdk 26
+        targetSdk 35
+        versionCode (project.findProperty('versionCode') ?: manifestVersionCode) as int
+        versionName manifestVersionName
+    }
+    sourceSets.main {
+        manifest.srcFile 'AndroidManifest.xml'
+        java.srcDirs = ['java']
+        res.srcDirs = ['res']
+        assets.srcDirs = ['../dist']
+    }
+    signingConfigs {
+        release {
+            if (project.hasProperty('keystore')) {
+                storeFile file(project.property('keystore'))
+                storePassword project.property('keystorePassword')
+                keyAlias project.property('keyAlias')
+                keyPassword project.property('keystorePassword')
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.release }
+    }
+    androidResources { noCompress += ['mp3', 'glb'] }
+}

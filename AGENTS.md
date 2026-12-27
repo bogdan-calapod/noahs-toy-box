@@ -19,9 +19,10 @@ Update the relevant section and add a line to the log; prune what is no longer t
 ## Layout
 - `launcher/` selection screen (`games.js` lists the games)
 - `games/<id>/` one game: `index.html`, `icon.png`, `src/game.ts`
-- `android/` WebView shell and `build.sh` (package id `ro.family.kidrails`, kept so updates install over)
+- `android/` WebView shell. `build.sh` makes a sideload APK; `build.gradle` makes the Play AAB. Icon: blocks N-T-B, in `android/res/mipmap-*` (512 px Play copy in `android/play-store-icon-512.png`). Package id `com.noah.toybox` (the old `ro.family.kidrails` sideload is a separate app).
 - `scripts/build.js` builds everything into `dist/`
-- `npm run build` for the web, `npm run apk` for Android. Bump the manifest version for each release.
+- `npm run build` for the web, `npm run apk` (sideload) or `npm run aab` (Play) for Android. Bump the manifest versionName for each release.
+- Play internal track: push a `v*` tag or run the "Internal Build and Submit" workflow (`.github/workflows/android-submission.yml`). Secrets: `SERVICE_ACCOUNT_JSON`, `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`. CI sets versionCode to the run number. Play signs with its own key; `family.keystore` is only the upload key. The first release must be uploaded by hand in Play Console: run the workflow with "upload" off and download the `app-aab` artifact.
 - `android/family.keystore` is **not** committed. Updates must be signed with the same key.
 
 ## Games
@@ -57,6 +58,14 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - Vroom Choo: https://claude.ai/artifact/NMfjVovekaxfce8otf1pyU
 - My Pet: https://claude.ai/artifact/QXiUVjc3xqaoreapJ6thBD
 
+## Web deploy
+- https://toybox.noahbox.org is served by LXC CT 123 `toybox` (nginx, 192.168.1.196) on the Proxmox host .188, behind Caddy in CT 101.
+- Redeploy: `deploy/deploy.sh` (`--build` to rebuild first). Cache rules are in `deploy/nginx-toybox.conf`.
+- Later move to Cloudflare Pages: `.github/workflows/web-deploy.yml` and `launcher/_headers` are ready. Pages rejects files over 25 MiB, so that workflow shrinks the music to 32 kbps.
+
 ## Log
 - 2026-12-25 Vroom Choo built: 2D, then 3D, car steering, loops, APK.
 - 2026-12-27 Became a multi-game toy box; train/traffic fixes and sounds; My Pet first version; AGENTS.md and hook added; My Pet switched to Cube Pets.
+- 2026-12-27 Play internal track setup: Gradle AAB build, package id `com.noah.toybox`, GitHub Actions workflow reused from AppGram. Untested until the first CI run.
+- 2026-12-27 New app icon (toy blocks N T B).
+- 2026-12-27 Web deploy to toybox.noahbox.org in LXC CT 123; Cloudflare Pages workflow kept for later.
