@@ -13,8 +13,8 @@ android {
         applicationId 'com.noah.toybox'
         minSdk 26
         targetSdk 35
-        versionCode (project.findProperty('versionCode') ?: manifestVersionCode) as int
-        versionName manifestVersionName
+        versionCode = ((project.findProperty('versionCode') ?: manifestVersionCode) as String).toInteger()
+        versionName = manifestVersionName
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'
