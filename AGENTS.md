@@ -7,7 +7,8 @@ Update the relevant section and add a line to the log; prune what is no longer t
 ## How the owner likes to work
 - Short replies, plain words. Push back when something is a bad idea.
 - Test in a web preview first. **Build the APK only when asked.**
-- **Commit and push only when asked.**
+- **Commit and push to `main` after each change without asking** (owner said so on 2026-12-28; builds that fail `tsc` are never pushed).
+
 
 ## Design rules
 - The player can't read: big picture buttons, no text needed to play.
@@ -100,3 +101,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 Ship Ahoy: owner reported the horn silent in rain/storm (cause not reproduced; no audio testing possible here). Hardened sound: one AudioContext created when a game starts (a button press) and resumed on every press; `tone()` waits for it to be running; the rain hiss only sends a gain event when its level really changes (was one per frame); sound errors are swallowed. If the horn is still silent in bad weather, suspect the rain noise graph and drop it.
 - 2026-12-28 Ship Ahoy storm waves made big and visible (3 units, contrast shading, whitecaps, calm near land, camera rides the swell). Checked in Node only; not seen on screen. The heights, colours and speed are guesses.
 - 2026-12-28 Ship Ahoy: real foam layer on the wave tips (alpha overlay with a speckle texture, drifting with the wind). Alpha values checked in Node; not seen on screen, and the foam texture and its 60-unit tiling are guesses.
+- 2026-12-28 Working rule changed: commit and push to main after every change without asking.
