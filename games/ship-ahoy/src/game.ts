@@ -20,21 +20,27 @@ addEventListener('resize', resize); resize();
 
 const SEA = 600, TILE = 24, seaTex = seaTexture();
 seaTex.repeat.set(SEA / TILE, SEA / TILE);
-const waves = new Waves(SEA / 2 * 1.1, TV ? 48 : 64, TV ? 32 : 42, SEA);
-const sea = new THREE.Mesh(waves.geometry, new THREE.MeshLambertMaterial({ map: seaTex }));
+const waves = new Waves(SEA / 2 * 1.1, TV ? 48 : 64, TV ? 32 : 42, SEA, TV ? 2 : 1);
+const sea = new THREE.Mesh(waves.geometry, new THREE.MeshLambertMaterial({ map: seaTex, vertexColors: true }));
 sea.frustumCulled = false; scene.add(sea);
 let seaDrift = 0;
 
 // ---- sound (synth) ----
 let ac: AudioContext | null = null;
+// One audio context for everything. It is created in a button press (starting a game) so it is allowed to run,
+// and it is woken again on every press, in case the browser put it to sleep.
+const audio = () => { ac ??= new AudioContext(); if (ac.state !== 'running') void ac.resume().catch(() => {}); return ac; };
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => { if (ac && ac.state !== 'running') void ac.resume().catch(() => {}); }, true);
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, delay = 0) {
-  ac ??= new AudioContext(); void ac.resume();
-  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay;
-  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(vol, t + .05);
-  g.gain.setValueAtTime(vol, t + dur * .75); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+  const a = audio();
+  const go = () => { // a sleeping context has no clock yet: wait until it is running, then schedule
+    const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + delay;
+    o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(vol, t + .05);
+    g.gain.setValueAtTime(vol, t + dur * .75); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur);
+  };
+  if (a.state === 'running') go(); else void a.resume().then(go, () => {});
 }
-const audio = () => { ac ??= new AudioContext(); void ac.resume(); return ac; };
 const weather = new Weather(scene, camera, hemi, sun, sea.material as THREE.MeshLambertMaterial, TV, audio);
 document.addEventListener('visibilitychange', () => {
   if (ac) void (document.hidden ? ac.suspend() : ac.resume());
@@ -99,6 +105,7 @@ function place(o: { group: THREE.Group; a: number }, initial: boolean) {
 }
 
 function start(i: number) {
+  audio(); // the press that starts a game is allowed to start the sound
   spec = SHIPS[i]; newWorld();
   lamps = []; lampK = -1;
   ship = makeShip(spec.kind); addHeadlight(ship.group, lamps); world.add(ship.group);
@@ -236,7 +243,7 @@ addEventListener('keyup', e => {
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 function update(dt: number) {
   time += dt;
-  waves.step(dt, weather.level);
+  waves.step(dt, weather.level); waves.land = islandsNear();
   if (load) updateCargo(dt);
   me.v += ((me.going ? spec.speed : 0) - me.v) * Math.min(1, dt * 1.5);
   const steer = load ? 0 : Math.sign([...held.values()].reduce((a: number, b) => a + b, 0));
@@ -251,7 +258,7 @@ function update(dt: number) {
   // boats ride the waves: up and down with the surface, tipped along its slope, plus a left-right rock in rough water
   const lim = (v: number, m: number) => Math.max(-m, Math.min(m, v));
   const bob = (p: THREE.Object3D, a: number, phase: number) => {
-    const h = waves.sample(p.position.x, p.position.z), ca = Math.cos(a), sa = Math.sin(a), amp = waves.amp;
+    const h = waves.sample(p.position.x, p.position.z), ca = Math.cos(a), sa = Math.sin(a), amp = Math.min(1, waves.amp / 1.2) * Math.min(1, waves.k); // rock in proportion to the swell here
     const pitch = lim(Math.atan(waves.hx * ca + waves.hz * sa), .35), roll = lim(Math.atan(-waves.hx * sa + waves.hz * ca), .35);
     p.position.y = Math.sin(time * 2 + phase) * .12 + h * .95 + Math.sin(time * 1.7 + phase * 2) * .12 * amp;
     p.rotation.set(Math.sin(time * 1.6 + phase) * .03 - roll * .7 + Math.sin(time * 1.15 + phase * 1.7) * .14 * amp, -a, Math.sin(time * 1.2 + phase) * .02 + pitch * .8 + Math.sin(time * .9 + phase) * .05 * amp, 'YXZ');
@@ -274,9 +281,10 @@ function update(dt: number) {
   // the sea follows the ship; sliding the texture keeps the waves still in the world
   sea.position.set(me.x, 0, me.z); seaDrift += dt * .004 * weather.level; seaTex.offset.set((me.x / TILE + seaDrift) % 1, (-me.z / TILE + seaDrift * .6) % 1);
   waves.apply(me.x, me.z);
-  const want = new THREE.Vector3(me.x - Math.cos(me.a) * 22, 17, me.z - Math.sin(me.a) * 22);
+  const swell = ship.group.position.y * .6; // the camera rides the swell a little, so big waves are felt
+  const want = new THREE.Vector3(me.x - Math.cos(me.a) * 22, 17 + swell, me.z - Math.sin(me.a) * 22);
   camera.position.lerp(want, Math.min(1, dt * 3));
-  camera.lookAt(me.x + Math.cos(me.a) * 7, 1, me.z + Math.sin(me.a) * 7);
+  camera.lookAt(me.x + Math.cos(me.a) * 7, 1 + swell, me.z + Math.sin(me.a) * 7);
   weather.update(dt);
   const lk = Math.round(Math.max(0, Math.min(1, (weather.level - 1) / .6)) * 20) / 20; // 0..1 in steps, so materials change rarely
   if (lk !== lampK) { lampK = lk; beamMat.opacity = .2 * lk; for (const l of lamps) l.visible = lk > 0; lampMat.color.setHex(0xfff6c8).multiplyScalar(.6 + .4 * lk); }

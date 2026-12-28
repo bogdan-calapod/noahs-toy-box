@@ -9,7 +9,7 @@ const ICON = ['☀️', '🌧️', '⛈️'];
 const SKY = [0x8fd3ff, 0x9fb0bd, 0x56606e].map(c => new THREE.Color(c));
 const SEA = [0xffffff, 0xb4c3cf, 0x7f93a3].map(c => new THREE.Color(c));
 const FOG: [number, number][] = [[90, 230], [65, 170], [40, 120]];
-const HEMI = [2, 1.5, 1], SUN = [1.6, .9, .35];
+const HEMI = [2, 1.5, 1.1], SUN = [1.6, .9, .65];
 const mix = (a: number[], l: number) => { const i = Math.min(1, Math.floor(l)); return a[i] + (a[i + 1] - a[i]) * (l - i); };
 const mixC = (a: THREE.Color[], l: number, out: THREE.Color) => { const i = Math.min(1, Math.floor(l)); return out.copy(a[i]).lerp(a[i + 1], l - i); };
 
@@ -21,7 +21,7 @@ export class Weather {
   level = 0; // 0 clear, 1 rain, 2 storm; moves slowly towards the target
   private target = 0; private autoT = 30; private flash = 0; private flashT = 6; private thunderIn = 0;
   private rain: THREE.LineSegments; private drops: Float32Array; private pos: Float32Array; private N: number;
-  private noise?: AudioBuffer; private hiss?: GainNode;
+  private noise?: AudioBuffer; private hiss?: GainNode; private hissNow = -1;
   private tmp = new THREE.Color();
 
   constructor(private scene: THREE.Scene, private camera: THREE.Camera, private hemi: THREE.HemisphereLight, private sun: THREE.DirectionalLight,
@@ -62,7 +62,7 @@ export class Weather {
     }
     this.flash = Math.max(0, this.flash - dt * 3);
     const fl = this.flash > 1 || (this.flash > .45 && this.flash < .8) ? 0 : Math.min(1, this.flash); // gap between the two flashes
-    if (this.thunderIn > 0 && dt && (this.thunderIn -= dt) <= 0) this.thunder();
+    if (this.thunderIn > 0 && dt && (this.thunderIn -= dt) <= 0) { try { this.thunder(); } catch { /* ignore */ } }
 
     const sky = mixC(SKY, l, this.tmp).lerp(WHITE, fl * .7);
     (this.scene.background as THREE.Color).copy(sky);
@@ -91,6 +91,11 @@ export class Weather {
   // ---- sound: filtered noise for rain and thunder ----
   private buf(a: AudioContext) { return (this.noise ??= (() => { const b = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })()); }
   private hissLevel(v: number) {
+    if (Math.abs(v - this.hissNow) < .003) return; // only when it really changes: a new gain event every frame piles up
+    try { this.setHiss(v); } catch { /* sound must never stop the game */ }
+  }
+  private setHiss(v: number) {
+    this.hissNow = v;
     if (!this.hiss) {
       if (v === 0) return;
       const a = this.audio(), src = a.createBufferSource(), f = a.createBiquadFilter(); this.hiss = a.createGain(); this.hiss.gain.value = 0;
@@ -100,7 +105,7 @@ export class Weather {
     this.hiss.gain.setTargetAtTime(v, this.hiss.context.currentTime, .5);
   }
   /** no rain sound, e.g. when leaving the sea */
-  silence() { if (this.hiss) this.hiss.gain.setTargetAtTime(0, this.hiss.context.currentTime, .1); this.rain.visible = false; }
+  silence() { this.hissNow = -1; try { if (this.hiss) this.hiss.gain.setTargetAtTime(0, this.hiss.context.currentTime, .1); } catch { /* ignore */ } this.rain.visible = false; }
   private thunder() {
     const a = this.audio(), src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime;
     src.buffer = this.buf(a); f.type = 'lowpass'; f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(70, t + 1.8);

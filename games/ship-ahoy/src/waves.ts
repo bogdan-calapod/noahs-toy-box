@@ -9,15 +9,19 @@ const SWELLS = [{ a: .5, len: 36, dir: .5, sp: .55 }, { a: .3, len: 29, dir: 1.5
   .map(s => { const k = Math.PI * 2 / s.len; return { a: s.a, kx: Math.cos(s.dir) * k, kz: Math.sin(s.dir) * k, w: k * s.sp * 4 }; });
 
 export class Waves {
-  amp = 0; // wave height: 0 calm, about 1.2 in a storm
+  amp = 0; // wave height: 0 calm, 0.6 in rain, 3 in a storm
+  land: { x: number; z: number; r: number }[] = []; // islands and ports: the sea settles down near them
   t = 0;
   hx = 0; hz = 0; // slope of the last sampled height
+  t01 = .5; k = 1; // last sample: 0 trough .. 1 crest, and how strong the waves were here
   readonly geometry: THREE.BufferGeometry;
   private lx: Float32Array; private lz: Float32Array; private flat = true;
+  private shore = 22; // distance from the coast over which waves fade away
 
   /** A disc of radius R: nAng segments around, nRing rings (spacing grows with distance). uv matches a flat plane of side 2R, like the old sea. */
-  constructor(R: number, nAng: number, nRing: number, side: number) {
-    const n = (nAng + 1) * (nRing + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx: number[] = [];
+  private frame = 0;
+  constructor(R: number, nAng: number, nRing: number, side: number, private every = 1) { // every: redraw the surface on every n-th frame (slow TVs)
+    const n = (nAng + 1) * (nRing + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3).fill(1), uv = new Float32Array(n * 2), idx: number[] = [];
     this.lx = new Float32Array(n); this.lz = new Float32Array(n);
     for (let i = 0; i <= nRing; i++) {
       const r = R * Math.pow(i / nRing, 1.7);
@@ -31,22 +35,27 @@ export class Waves {
       idx.push(a, b, c, b, d, c);
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setIndex(idx); this.geometry = g;
   }
 
   /** Follows the weather: level 0 clear, 1 rain, 2 storm. */
   step(dt: number, level: number) {
     this.t += dt;
-    this.amp = level <= 0 ? 0 : level <= 1 ? .3 * level : .3 + .9 * (level - 1);
+    this.amp = level <= 0 ? 0 : level <= 1 ? .6 * level : .6 + 2.4 * (level - 1);
   }
 
   /** Height of the sea at a world position; also leaves the slope in hx, hz. */
   sample(x: number, z: number) {
     let s = 0, gx = 0, gz = 0;
     for (const w of SWELLS) { const p = w.kx * x + w.kz * z - w.w * this.t, sn = Math.sin(p), cs = Math.cos(p); s += w.a * sn; gx += w.a * w.kx * cs; gz += w.a * w.kz * cs; }
-    this.hx = this.amp * .5 * gx; this.hz = this.amp * .5 * gz;
-    return this.amp * (.5 + .5 * s);
+    // calm water by the coast, full waves further out
+    let k = 1; const edge = this.shore;
+    const land = this.land;
+    for (let i = 0; i < land.length; i++) { const l = land[i], dx = x - l.x, dz = z - l.z, lim = l.r + edge + 8, d2 = dx * dx + dz * dz; if (d2 < lim * lim) { const f = (Math.sqrt(d2) - l.r - 8) / edge; if (f < k) k = f; } }
+    k = k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
+    this.hx = this.amp * k * .5 * gx; this.hz = this.amp * k * .5 * gz; this.t01 = .5 + .5 * s * k; this.k = k;
+    return this.amp * k * (.5 + .5 * s);
   }
 
   /** Moves the mesh's vertices; the mesh sits at (ox, 0, oz) in the world. */
@@ -54,16 +63,24 @@ export class Waves {
     if (this.amp < .004) { // calm: a flat sea, written once
       if (!this.flat) {
         this.flat = true; const p = this.geometry.attributes.position as THREE.BufferAttribute, nr = this.geometry.attributes.normal as THREE.BufferAttribute;
-        for (let v = 0; v < p.count; v++) { p.setY(v, 0); nr.setXYZ(v, 0, 1, 0); } p.needsUpdate = nr.needsUpdate = true;
+        const co = this.geometry.attributes.color as THREE.BufferAttribute;
+        for (let v = 0; v < p.count; v++) { p.setY(v, 0); nr.setXYZ(v, 0, 1, 0); co.setXYZ(v, 1, 1, 1); } p.needsUpdate = nr.needsUpdate = co.needsUpdate = true;
       }
       return;
     }
     this.flat = false;
-    const p = this.geometry.attributes.position as THREE.BufferAttribute, nr = this.geometry.attributes.normal as THREE.BufferAttribute;
+    if (++this.frame % this.every) return;
+    const p = this.geometry.attributes.position as THREE.BufferAttribute, nr = this.geometry.attributes.normal as THREE.BufferAttribute, co = this.geometry.attributes.color as THREE.BufferAttribute;
+    const depth = Math.min(1, this.amp / 1.5), foamAmt = Math.min(1, Math.max(0, (this.amp - 1) / 1.5)); // contrast and whitecaps grow with the waves
+    const pa = p.array as Float32Array, na = nr.array as Float32Array, ca = co.array as Float32Array, lx = this.lx, lz = this.lz;
     for (let v = 0; v < p.count; v++) {
-      const y = this.sample(ox + this.lx[v], oz + this.lz[v]), l = Math.hypot(this.hx, 1, this.hz);
-      p.setY(v, y); nr.setXYZ(v, -this.hx / l, 1 / l, -this.hz / l);
+      const y = this.sample(ox + lx[v], oz + lz[v]), ex = this.hx * 1.8, ez = this.hz * 1.8, l = Math.sqrt(ex * ex + 1 + ez * ez), i3 = v * 3;
+      pa[i3 + 1] = y; na[i3] = -ex / l; na[i3 + 1] = 1 / l; na[i3 + 2] = -ez / l;
+      // troughs darker, crests lighter, the tallest crests white-capped (values above 1 brighten the sea's own blue towards white)
+      const t = this.t01, shade = 1 - depth * (1 - t) * .55, foam = foamAmt * this.k * Math.max(0, (t - .74) / .26), c = shade + foam * 11;
+      ca[i3] = ca[i3 + 1] = ca[i3 + 2] = c;
     }
+    co.needsUpdate = true;
     p.needsUpdate = nr.needsUpdate = true;
   }
 }
