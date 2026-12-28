@@ -37,6 +37,7 @@ function wheel(r: number, x: number, z: number, p: THREE.Object3D, wheels: THREE
   cyl(r * .45, 4.2, mat(hub, .3, .8), 0, 0, 0, w, 'z');
   box(r * 1.5, 1.4, 4.4, mat(hub, .3, .8), 0, 0, 0, w);
   w.userData.r = r; wheels.push(w);
+  return w;
 }
 
 const glass = () => mat('#16324a', .15, .6);
@@ -53,7 +54,7 @@ function door(g: THREE.Group, doors: THREE.Object3D[], x: number, y: number, z: 
 }
 
 export function buildUnit(v: Vehicle, i: number, wheels: THREE.Object3D[], doors: THREE.Object3D[]): THREE.Group {
-  if (v.parts) return kitUnit(v.parts[Math.min(i, v.parts.length - 1)]);
+  if (v.parts) return kitUnit(v.parts[Math.min(i, v.parts.length - 1)], wheels);
   const g = new THREE.Group(), head = i === 0, tail = i === v.cars - 1;
   const paint = mat(v.body, .35, .25), trim = mat(v.stripe, .4, .2), accent = mat(v.nose, .4, .2), dark = mat('#2a2d33', .7, .5), steel = mat('#8d949e', .35, .8);
   if (v.kind === 'car') {
@@ -81,9 +82,12 @@ export function buildUnit(v: Vehicle, i: number, wheels: THREE.Object3D[], doors
       body([[30, 4], [40, 4], [31, 16], [30, 16]], 24, accent, g, 1);
       cyl(2.6, 4, mat('#fff3b0', .2, 0, true), 35, 31, 0, g, 'x');
       for (const z of [-11.5, 11.5]) {
-        for (const x of [-12, 3, 18]) wheel(8, x, z, g, wheels, v.nose);
+        const drive = [-12, 3, 18].map(x => wheel(8, x, z, g, wheels, v.nose));
         wheel(4.5, 30, z, g, wheels, '#23252a');
-        box(34, 2, 1.5, steel, 3, 7, z * 1.22, g);
+        // the coupling rod rides on the crank pins, so it circles as the wheels turn
+        const rod = box(34, 2, 1.5, steel, 3 + 4.4, 8, z * 1.22, g);
+        rod.userData = { follow: drive[1], x0: 3, y0: 8, c: 4.4 };
+        wheels.push(rod);
       }
       return g;
     }
@@ -375,9 +379,13 @@ export class View {
     s.add(sun, new THREE.HemisphereLight('#fff', '#667', 1.6));
     const cam = new THREE.PerspectiveCamera(22, 2, 1, 2000), cx = -(n - 1) * 31;
     const d = n === 1 ? 170 : 255; cam.position.set(cx + d * .55, 20 + d * .32, d * .77); cam.lookAt(cx, 18, 0);
-    this.renderer.setPixelRatio(1); this.renderer.setSize(480, 240, false); this.renderer.setClearColor('#ffffff', 1);
-    this.renderer.render(s, cam);
-    return this.renderer.domElement.toDataURL();
+    // thumbnails can be drawn after the game started, so put the renderer back exactly as it was
+    const r = this.renderer, ratio = r.getPixelRatio(), size = r.getSize(new THREE.Vector2()), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
+    r.setPixelRatio(1); r.setSize(480, 240, false); r.setClearColor('#ffffff', 1);
+    r.render(s, cam);
+    const url = r.domElement.toDataURL();
+    r.setPixelRatio(ratio); r.setSize(size.x, size.y, false); r.setClearColor(clear, alpha);
+    return url;
   }
 
   load(theme: Theme, paths: P[][], stations: [P, string][], v: Vehicle, ramps: { x: number; y: number; a: number }[], loops: Loop[]) {
@@ -397,7 +405,11 @@ export class View {
     poses.forEach((p, i) => { this.units[i].position.set(p.x, this.veh.kind === 'car' ? lift : 4, p.y); this.units[i].rotation.y = -p.a; });
     this.units[0].rotation.order = 'YZX'; this.units[0].rotation.z = loop ? loop.theta : 0;
     this.stars.forEach((s, i) => { s.visible = visible[i]; s.rotation.y += dt * 2.5; });
-    for (const w of this.wheels) w.rotation.z -= speed * dt / w.userData.r;
+    for (const w of this.wheels) {
+      const f = w.userData.follow as THREE.Object3D | undefined;
+      if (f) { w.position.x = w.userData.x0 + w.userData.c * Math.cos(f.rotation.z); w.position.y = w.userData.y0 + w.userData.c * Math.sin(f.rotation.z); } // coupling rod
+      else w.rotation.z -= speed * dt / w.userData.r;
+    }
     this.open += ((doorsOpen ? 1 : 0) - this.open) * Math.min(1, dt * 5);
     for (const d of this.doors) d.position.x = d.userData.x + d.userData.s * (2.2 + this.open * 4);
 

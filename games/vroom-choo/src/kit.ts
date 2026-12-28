@@ -109,9 +109,35 @@ export const kitReady = (async () => {
   kitLoaded = true;
 })();
 
-/** One train unit, nose along +x like the hand-built ones. */
-export function kitUnit(name: string): THREE.Group {
-  const g = new THREE.Group(), m = models.get(name)!.clone();
-  m.rotation.y = Math.PI / 2 + (FLIP.has(name) ? Math.PI : 0); m.scale.setScalar(SCALE);
+const dark = new THREE.MeshStandardMaterial({ color: '#2a2d33', roughness: .6, metalness: .3 });
+const spoke = new THREE.MeshStandardMaterial({ color: '#c9ced6', roughness: .4, metalness: .6 });
+
+/**
+ * A wheel in the model's frame: `at` is its centre. The model's bogies are solid blocks with no real wheels, so each
+ * gets four small ones (dark disc, three light spokes). The loco's own wheel meshes can pass `existing`.
+ * The pivot spins around its local z, like the hand-built wheels, which View.render turns by rotation.z.
+ */
+function spinner(parent: THREE.Object3D, at: THREE.Vector3, r: number, angle: number, wheels: THREE.Object3D[], existing?: THREE.Object3D) {
+  const holder = new THREE.Object3D(), pivot = new THREE.Object3D();
+  holder.position.copy(at); holder.rotation.y = angle; holder.add(pivot); parent.add(holder);
+  if (existing) { existing.position.set(0, 0, 0); existing.rotation.y -= angle; pivot.add(existing); }
+  else {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .09, 16).rotateX(Math.PI / 2), dark);
+    pivot.add(disc);
+    for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(r * 1.7, r * .22, .11), spoke); sp.rotation.z = k * Math.PI / 3; pivot.add(sp); }
+  }
+  pivot.userData.r = r * SCALE; wheels.push(pivot);
+}
+
+/** One train unit, nose along +x like the hand-built ones. Its wheels are added to `wheels` to be spun. */
+export function kitUnit(name: string, wheels: THREE.Object3D[]): THREE.Group {
+  const g = new THREE.Group(), m = models.get(name)!.clone(), flip = FLIP.has(name);
+  m.rotation.y = Math.PI / 2 + (flip ? Math.PI : 0); m.scale.setScalar(SCALE);
+  // pivot z must point along the unit's z (the axle): model -x, or +x when flipped
+  const angle = flip ? Math.PI / 2 : -Math.PI / 2;
+  const bogies: THREE.Object3D[] = [], loose: THREE.Object3D[] = [];
+  m.traverse(o => { if (/^wheels-/.test(o.name)) bogies.push(o); else if (/^wheel(_\d+)?$/.test(o.name)) loose.push(o); });
+  for (const b of bogies) for (const dz of [-.195, .195]) for (const x of [-.5, .5]) spinner(m, new THREE.Vector3(x, b.position.y - .175, b.position.z + dz), .18, angle, wheels);
+  for (const w of loose) spinner(m, w.position.clone(), .27, angle, wheels, w);
   g.add(m); return g;
 }

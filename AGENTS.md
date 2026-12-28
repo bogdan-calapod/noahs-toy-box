@@ -35,7 +35,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 ## Games
 ### vroom-choo (three.js)
 - Metro, CFR-style, express trains and toy racers. Trains look like wooden toys, which the owner likes.
-- Kenney "Train Kit" 1.1 (CC0, licence in `src/models/`): 17 extra trains built from its models (`parts` in the vehicle list, `kit.ts`). Texture stripped, `colormap.png` applied in code; models parse one at a time after start, thumbnails fill in when ready. They have no moving wheels or opening doors (the doors button only chimes).
+- Kenney "Train Kit" 1.1 (CC0, licence in `src/models/`): 17 extra trains built from its models (`parts` in the vehicle list, `kit.ts`). Texture stripped, `colormap.png` applied in code; models parse one at a time after start, thumbnails fill in when ready. Their bogies are solid blocks, so `kit.ts` adds four small spinning wheels to each (dark disc, three spokes); steam locos also spin their own big wheels. No opening doors (the doors button only chimes).
 - Trains: go/stop, turbo, horn, doors (only when stopped), junction switch, stations beside the track.
 - Cars: hold left/right (can't leave the road), stars, jumps, two loop-the-loops, harmless traffic, no doors/jingle.
 - Sounds (BigSoundBank, CC0): train and car horns play only from the horn button; ride loop behind trains.
@@ -88,3 +88,5 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 Ship Ahoy picker: the focused card is scrolled to the middle of the row (explicit scrollLeft, for old TV WebViews). Untested; no browser available.
 - 2026-12-28 Ship Ahoy: added a big Cruise ship (the ocean liner model at .7). The kit has no other cruise-type model; kenney.nl blocks scripted downloads, so any more must be added by hand.
 - 2026-12-28 Vroom Choo: 17 Kenney Train Kit trains added (subway, city, green metro, three trams, steam passenger and freight, diesels, container train, double-decker, bullet). Built and type-checked only: the browser tool died while loading the page, so it has not been seen running.
+- 2026-12-28 Vroom Choo: Kenney trains now have spinning wheels (checked numerically in Node: positions and axle direction; not seen on screen).
+- 2026-12-28 Vroom Choo: the steam train's coupling rod now circles with the wheels. Fixed blurry/pixelated rendering: menu thumbnails drawn after start left the renderer at 480x240; thumbnail() now restores size, pixel ratio and clear colour.
