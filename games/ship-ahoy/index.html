@@ -17,7 +17,7 @@ button.on{background:#ffc400}
 @keyframes p{to{transform:scale(1.1)}}
 #arrow{position:fixed;left:50%;top:3vh;width:18vh;height:18vh;margin-left:-9vh;border-radius:50%;border:1.4vh solid #fff;box-sizing:border-box;box-shadow:0 5px 0 rgba(0,0,0,.25)}
 #arrow i{position:absolute;inset:0;display:flex;justify-content:center;font-style:normal;font-size:8vh;line-height:1;color:#fff;text-shadow:0 2px 3px #000}
-#pick{position:fixed;inset:0;display:flex;flex-wrap:nowrap;align-items:center;gap:2vw;padding:0 6vw;background:#8fd3ff;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;scroll-snap-type:x proximity}
+#pick{position:fixed;inset:0;display:flex;flex-wrap:nowrap;align-items:center;gap:2vw;padding:0 6vw;background:#8fd3ff;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;scroll-snap-type:x proximity;scroll-behavior:smooth}
 #pick::-webkit-scrollbar{display:none}
 #pick button{flex:none;scroll-snap-align:center}
 #pick>:first-child{margin-left:auto}#pick>:last-child{margin-right:auto}

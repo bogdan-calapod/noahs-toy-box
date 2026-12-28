@@ -84,3 +84,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 Ship Ahoy was blank on an old Philips TV (Android 8, 1 GB): build target is now chrome61, models parse one at a time, and Ship Ahoy/Vroom Choo show script errors on screen. Not yet confirmed on the TV.
 - 2026-12-28 Ship Ahoy: added 11 boats and a scrolling picker. Built and type-checked only; the browser tool was down, so not yet run.
 - 2026-12-28 Ship Ahoy remote: up = go/stop, OK = horn, down = load/unload; box button icon is always 📦⬇️ on TV only; touch keeps up arrow = load, down = unload.
+- 2026-12-28 Ship Ahoy picker: the focused card is scrolled to the middle of the row (explicit scrollLeft, for old TV WebViews). Untested; no browser available.

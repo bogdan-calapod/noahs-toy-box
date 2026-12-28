@@ -166,10 +166,17 @@ addEventListener('contextmenu', e => e.preventDefault());
 // ---- remote (TV): arrows steer or move a ring between cards, OK picks, holding Back/Escape leaves ----
 const goBtn = () => $('go').dispatchEvent(new PointerEvent('pointerdown'));
 const hornBtn = () => $('horn').dispatchEvent(new PointerEvent('pointerdown'));
+// focus a card and scroll it to the middle of the row (old TV WebViews don't always scroll on focus)
+function focusCard(b: HTMLElement | null | undefined) {
+  if (!b) return;
+  b.focus({ preventScroll: true });
+  const row = $('pick');
+  if (b.parentElement === row) row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
+}
 function moveFocus(dx: number, dy: number) {
   const list = [...document.querySelectorAll<HTMLButtonElement>('#pick button, #box')].filter(b => !b.closest('[hidden]') && !b.hidden);
   const f = list.find(b => b === document.activeElement);
-  if (!f) { list[0]?.focus(); return; }
+  if (!f) { focusCard(list[0]); return; }
   const r = f.getBoundingClientRect(); let best: HTMLElement | null = null, bs = 1e9;
   for (const b of list) {
     if (b === f) continue;
@@ -177,7 +184,7 @@ function moveFocus(dx: number, dy: number) {
     const along = vx * dx + vy * dy; if (along <= 1) continue;
     const sc = along + 2 * Math.abs(vx * dy - vy * dx); if (sc < bs) { bs = sc; best = b; }
   }
-  best?.focus();
+  focusCard(best);
 }
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { // hold to leave: back to the ships, or to the toy box from the ship picker
