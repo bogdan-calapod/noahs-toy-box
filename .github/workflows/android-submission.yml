@@ -66,3 +66,13 @@ jobs:
           releaseFiles: android/build/outputs/bundle/release/*.aab
           track: internal
           status: completed
+      - name: Notify ntfy.sh
+        if: success() && (github.event_name != 'workflow_dispatch' || inputs.upload)
+        run: |
+          curl -s -o /dev/null \
+            -H "Title: Noah's Toy Box published to internal track" \
+            -H "Tags: white_check_mark" \
+            -d "Build ${{ github.run_number }} is on the Play internal track.
+          Commit: $(git log -1 --format=%s)
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            https://ntfy.noahbox.org/${{ secrets.NTFY_TOPIC }}

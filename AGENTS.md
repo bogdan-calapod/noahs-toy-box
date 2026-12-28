@@ -23,7 +23,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - `android/` WebView shell. `build.sh` makes a sideload APK; `build.gradle` makes the Play AAB. Icon: blocks N-T-B, in `android/res/mipmap-*` (512 px Play copy in `android/play-store-icon-512.png`, banner `android/play-feature-graphic-1024x500.png`; store listing was set via the Play API on 2026-12-28). Package id `com.noah.toybox` (the old `ro.family.kidrails` sideload is a separate app).
 - `scripts/build.js` builds everything into `dist/`
 - `npm run build` for the web, `npm run apk` (sideload) or `npm run aab` (Play) for Android. Bump the manifest versionName for each release.
-- Play internal track: every push to `main` (except docs/deploy/web-only files) or run the "Internal Build and Submit" workflow (`.github/workflows/android-submission.yml`). Secrets: `SERVICE_ACCOUNT_JSON`, `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`. CI sets versionCode to the run number. Play signs with its own key; `family.keystore` is only the upload key. The first release must be uploaded by hand in Play Console: run the workflow with "upload" off and download the `app-aab` artifact.
+- Play internal track (ntfy notice on success): every push to `main` (except docs/deploy/web-only files) or run the "Internal Build and Submit" workflow (`.github/workflows/android-submission.yml`). Secrets: `NTFY_TOPIC`, `SERVICE_ACCOUNT_JSON`, `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`. CI sets versionCode to the run number. Play signs with its own key; `family.keystore` is only the upload key. The first release must be uploaded by hand in Play Console: run the workflow with "upload" off and download the `app-aab` artifact.
 - `android/family.keystore` is **not** committed. Updates must be signed with the same key.
 
 ## TV / remote
@@ -104,3 +104,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 Working rule changed: commit and push to main after every change without asking.
 - 2026-12-28 Ship Ahoy storm waves made 5x bigger (3 -> 15 units). Checked with tsc only; not seen on screen, the look is a guess.
 - 2026-12-28 Ship Ahoy storm waves doubled again (15 -> 30 units, 10x the original). tsc only; not seen on screen. Steep: slopes near 1.3, boats tilt is capped at ~20 degrees.
+- 2026-12-28 Play workflow sends an ntfy message (ntfy.noahbox.org, secret NTFY_TOPIC = the AppGram topic) after each internal upload.
