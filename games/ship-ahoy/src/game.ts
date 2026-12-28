@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SHIPS, TRAFFIC, loaded, model, makeShip, makeCargo } from './ships';
 import { Island, Port, makeIsland, makePort, buoys, seaTexture, rng } from './world';
 import { Weather } from './weather';
+import { Waves, addHeadlight, lampMat, beamMat } from './waves';
 
 const TV = localStorage.tv === '1'; // set by the launcher on Android TV
 const $ = (id: string) => document.getElementById(id)!;
@@ -19,8 +20,10 @@ addEventListener('resize', resize); resize();
 
 const SEA = 600, TILE = 24, seaTex = seaTexture();
 seaTex.repeat.set(SEA / TILE, SEA / TILE);
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(SEA, SEA).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: seaTex }));
-scene.add(sea);
+const waves = new Waves(SEA / 2 * 1.1, TV ? 48 : 64, TV ? 32 : 42, SEA);
+const sea = new THREE.Mesh(waves.geometry, new THREE.MeshLambertMaterial({ map: seaTex }));
+sea.frustumCulled = false; scene.add(sea);
+let seaDrift = 0;
 
 // ---- sound (synth) ----
 let ac: AudioContext | null = null;
@@ -45,6 +48,7 @@ music.loop = true; music.volume = .3;
 // ---- world ----
 const world = new THREE.Group(); scene.add(world);
 let ports: Port[] = [], seed = 1;
+let lamps: THREE.Object3D[] = [], lampK = -1; // headlights: on in storms
 const chunks = new Map<string, { group: THREE.Group; islands: Island[] }>();
 const CHUNK = 110;
 
@@ -96,14 +100,15 @@ function place(o: { group: THREE.Group; a: number }, initial: boolean) {
 
 function start(i: number) {
   spec = SHIPS[i]; newWorld();
-  ship = makeShip(spec.kind); world.add(ship.group);
+  lamps = []; lampK = -1;
+  ship = makeShip(spec.kind); addHeadlight(ship.group, lamps); world.add(ship.group);
   const p = ports[0];
   Object.assign(me, { x: p.dock.x, z: p.dock.z, a: p.heading, v: 0, going: false });
   cargo = []; load = null; served = null; dest = 0;
   others = Array.from({ length: 10 }, (_, n) => {
     const [name, scale] = TRAFFIC[(n + seed) % TRAFFIC.length];
     const o = { group: model(name, scale), a: 0, v: 3 + Math.random() * 3 };
-    place(o, true); world.add(o.group); return o;
+    addHeadlight(o.group, lamps); place(o, true); world.add(o.group); return o;
   });
   wake.forEach(w => { w.life = 0; w.mesh.visible = false; world.add(w.mesh); });
   updateChunks(me.x, me.z); playing = true;
@@ -231,6 +236,7 @@ addEventListener('keyup', e => {
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 function update(dt: number) {
   time += dt;
+  waves.step(dt, weather.level);
   if (load) updateCargo(dt);
   me.v += ((me.going ? spec.speed : 0) - me.v) * Math.min(1, dt * 1.5);
   const steer = load ? 0 : Math.sign([...held.values()].reduce((a: number, b) => a + b, 0));
@@ -242,7 +248,14 @@ function update(dt: number) {
     if (d < min && d > 0) { me.x = i.x + dx / d * min; me.z = i.z + dz / d * min; }
   }
   updateChunks(me.x, me.z);
-  const bob = (p: THREE.Object3D, a: number, phase: number) => { const w = weather.waves; p.position.y = Math.sin(time * 2 + phase) * .12 * w; p.rotation.set(Math.sin(time * 1.6 + phase) * .03 * w, -a, Math.sin(time * 1.2 + phase) * .02 * w, 'YXZ'); };
+  // boats ride the waves: up and down with the surface, tipped along its slope, plus a left-right rock in rough water
+  const lim = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+  const bob = (p: THREE.Object3D, a: number, phase: number) => {
+    const h = waves.sample(p.position.x, p.position.z), ca = Math.cos(a), sa = Math.sin(a), amp = waves.amp;
+    const pitch = lim(Math.atan(waves.hx * ca + waves.hz * sa), .35), roll = lim(Math.atan(-waves.hx * sa + waves.hz * ca), .35);
+    p.position.y = Math.sin(time * 2 + phase) * .12 + h * .95 + Math.sin(time * 1.7 + phase * 2) * .12 * amp;
+    p.rotation.set(Math.sin(time * 1.6 + phase) * .03 - roll * .7 + Math.sin(time * 1.15 + phase * 1.7) * .14 * amp, -a, Math.sin(time * 1.2 + phase) * .02 + pitch * .8 + Math.sin(time * .9 + phase) * .05 * amp, 'YXZ');
+  };
   ship.group.position.set(me.x, 0, me.z); bob(ship.group, me.a, 0); ship.group.updateMatrixWorld();
   others.forEach((o, n) => {
     const p = o.group.position;
@@ -253,16 +266,20 @@ function update(dt: number) {
   wakeT -= dt;
   if (wakeT <= 0 && me.v > 2) {
     const w = wake[wakeNext++ % wake.length]; wakeT = .1; w.life = 1; w.mesh.visible = true;
-    w.mesh.position.set(me.x - Math.cos(me.a) * 5 + (Math.random() - .5), .08, me.z - Math.sin(me.a) * 5 + (Math.random() - .5));
+    const wx = me.x - Math.cos(me.a) * 5 + (Math.random() - .5), wz = me.z - Math.sin(me.a) * 5 + (Math.random() - .5);
+    w.mesh.position.set(wx, .08 + waves.sample(wx, wz), wz);
   }
   for (const w of wake) if (w.life > 0) { w.life -= dt / 2.5; w.mesh.scale.setScalar(2 - w.life); (w.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, w.life * .7); w.mesh.visible = w.life > 0; }
 
   // the sea follows the ship; sliding the texture keeps the waves still in the world
-  sea.position.set(me.x, 0, me.z); seaTex.offset.set((me.x / TILE) % 1, (-me.z / TILE) % 1);
+  sea.position.set(me.x, 0, me.z); seaDrift += dt * .004 * weather.level; seaTex.offset.set((me.x / TILE + seaDrift) % 1, (-me.z / TILE + seaDrift * .6) % 1);
+  waves.apply(me.x, me.z);
   const want = new THREE.Vector3(me.x - Math.cos(me.a) * 22, 17, me.z - Math.sin(me.a) * 22);
   camera.position.lerp(want, Math.min(1, dt * 3));
   camera.lookAt(me.x + Math.cos(me.a) * 7, 1, me.z + Math.sin(me.a) * 7);
   weather.update(dt);
+  const lk = Math.round(Math.max(0, Math.min(1, (weather.level - 1) / .6)) * 20) / 20; // 0..1 in steps, so materials change rarely
+  if (lk !== lampK) { lampK = lk; beamMat.opacity = .2 * lk; for (const l of lamps) l.visible = lk > 0; lampMat.color.setHex(0xfff6c8).multiplyScalar(.6 + .4 * lk); }
   const wi = weather.icon(); if ($('weather').textContent !== wi) $('weather').textContent = wi;
 
   const here = portHere();

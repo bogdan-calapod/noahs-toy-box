@@ -39,8 +39,6 @@ export class Weather {
   /** auto -> clear -> rain -> storm -> auto */
   cycle() { this.mode = ORDER[(ORDER.indexOf(this.mode) + 1) % ORDER.length]; if (this.mode === 'auto') this.autoT = 20 + Math.random() * 20; return this.mode; }
   icon() { return ICON[this.mode === 'auto' ? Math.round(this.level) : LEVEL[this.mode]]; }
-  /** how much the sea heaves, 1 in calm weather */
-  get waves() { return 1 + this.level * 1.2; }
 
   update(dt: number) {
     if (this.mode === 'auto') {
