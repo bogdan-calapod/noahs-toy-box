@@ -29,7 +29,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - The shell passes `?tv=1` to the launcher on Android TV (stored in localStorage; preview with `?tv=1`, clear with `?tv=0`). Games with `tv: false` in `launcher/games.js` are hidden there (My Pet).
 - Remote keys arrive as keyboard events. Launcher: left/right moves, OK opens. Hold Back (sent as Escape by `MainActivity`) for one second to leave a game. Back alone does nothing.
 - Vroom Choo menus: arrows move a ring between buttons, OK presses. Playing: OK go/stop, up horn. Trains: down doors, left junction switch, right turbo. Cars: left/right steer, down turbo.
-- Ship Ahoy: arrows move between ships; playing: left/right steer, OK go/stop, up horn, down load/unload.
+- Ship Ahoy: arrows move between ships; playing: left/right steer, up go/stop, OK horn, down load/unload (the box button shows a down arrow).
 - Manifest has the TV launcher entry and banner (`res/drawable-xhdpi/banner.png`). Untested on a real TV; Play needs the TV form factor added in Console.
 
 ## Games
@@ -49,7 +49,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - Rejected: hand-built furry realistic models (the owner found them creepy).
 
 ### ship-ahoy (three.js)
-- Four pirate-style ships (small, medium, large, ghost), container ship or fishing boat; steer left/right, go/stop, horn.
+- 17 boats to pick from, in a scrolling row: four pirate ships (small, medium, large, ghost), container and cargo ships, ocean liner, fishing boat, two tugs, sailboat, speedboat, rowboat, houseboat, merchant ship, little sailer, pirate rowboat (every Kenney boat except the wreck). Steer left/right, go/stop, horn. Cargo spots for the newer boats (`rayY` hulls in `ships.ts`) were computed from the models' top profiles, not checked by eye.
 - Two port islands (red and blue lighthouses) placed at random each game; scenery islands are generated in chunks around the ship, so the sea is endless.
 - The big box button appears inside the buoy ring: load when empty, unload when full. The round arrow points to the next port.
 - Other ships pass through the player, like the traffic in Vroom Choo.
@@ -82,3 +82,5 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 TV support: launcher hides My Pet, d-pad and Back-hold controls in Vroom Choo and Ship Ahoy (tested in the web preview with keys only).
 - 2026-12-28 Web moved to Cloudflare Pages; the home LXC was destroyed and `deploy/` removed.
 - 2026-12-28 Ship Ahoy was blank on an old Philips TV (Android 8, 1 GB): build target is now chrome61, models parse one at a time, and Ship Ahoy/Vroom Choo show script errors on screen. Not yet confirmed on the TV.
+- 2026-12-28 Ship Ahoy: added 11 boats and a scrolling picker. Built and type-checked only; the browser tool was down, so not yet run.
+- 2026-12-28 Ship Ahoy remote: up = go/stop, OK = horn, down = load/unload; box button icon is always 📦⬇️.

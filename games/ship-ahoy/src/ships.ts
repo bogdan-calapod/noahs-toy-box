@@ -74,7 +74,7 @@ export function model(n: Model, scale = 1) {
 /** Traffic: [model, scale]. */
 export const TRAFFIC: [Model, number][] = [['pirate/ship-medium', .7], ['ship-cargo-a', 1], ['pirate/ship-pirate-medium', .7], ['boat-tug-a', 1.6], ['pirate/ship-ghost', .7], ['boat-sail-a', 1.6], ['ship-ocean-liner', .7], ['pirate/boat-row-small', 1.3], ['pirate/ship-small', .7], ['boat-speed-a', 1.5], ['boat-house-a', 1.3], ['pirate/ship-pirate-large', .7], ['boat-tug-c', 1.6], ['boat-row-large', 1.3]];
 
-export type Kind = 'corsair' | 'raider' | 'galleon' | 'ghost' | 'container' | 'fishing';
+export type Kind = 'corsair' | 'raider' | 'galleon' | 'ghost' | 'container' | 'fishing' | 'cargoA' | 'liner' | 'tug' | 'tugSmall' | 'sail' | 'speed' | 'rowLarge' | 'house' | 'merchant' | 'sailer' | 'rowSmall';
 export const SHIPS: { kind: Kind; name: string; speed: number; turn: number; horn: number }[] = [
   { kind: 'corsair', name: 'Little pirate', speed: 12, turn: 1.5, horn: 175 },
   { kind: 'raider', name: 'Pirate ship', speed: 11, turn: 1.2, horn: 147 },
@@ -82,6 +82,17 @@ export const SHIPS: { kind: Kind; name: string; speed: number; turn: number; hor
   { kind: 'ghost', name: 'Ghost ship', speed: 11, turn: 1.2, horn: 196 },
   { kind: 'container', name: 'Container ship', speed: 9, turn: .9, horn: 82 },
   { kind: 'fishing', name: 'Fishing boat', speed: 10, turn: 1.6, horn: 220 },
+  { kind: 'cargoA', name: 'Cargo ship', speed: 9, turn: .9, horn: 90 },
+  { kind: 'liner', name: 'Ocean liner', speed: 9, turn: .8, horn: 73 },
+  { kind: 'tug', name: 'Tugboat', speed: 8, turn: 1.4, horn: 120 },
+  { kind: 'tugSmall', name: 'Little tug', speed: 8, turn: 1.7, horn: 160 },
+  { kind: 'sail', name: 'Sailboat', speed: 9, turn: 1.5, horn: 247 },
+  { kind: 'speed', name: 'Speedboat', speed: 15, turn: 1.8, horn: 262 },
+  { kind: 'rowLarge', name: 'Rowboat', speed: 6, turn: 2, horn: 330 },
+  { kind: 'house', name: 'Houseboat', speed: 6, turn: 1.1, horn: 131 },
+  { kind: 'merchant', name: 'Merchant ship', speed: 10, turn: 1.2, horn: 165 },
+  { kind: 'sailer', name: 'Little sailer', speed: 11, turn: 1.5, horn: 185 },
+  { kind: 'rowSmall', name: 'Pirate rowboat', speed: 6, turn: 2, horn: 350 },
 ];
 
 const mats = new Map<number, THREE.Material>();
@@ -94,14 +105,28 @@ export const cyl = (to: THREE.Object3D, r: number, h: number, c: number, x = 0, 
 
 const PIRATE_DECK: [number, number][] = [[1.2, -.8], [1.2, .8], [-.6, -.8], [-.6, .8], [2.6, 0]];
 const pirate = (model: Model, scale: number) => ({ model, scale, deck: PIRATE_DECK, layers: 1 });
-const HULLS: Record<Kind, { model: Model; scale: number; deck: [number, number][]; layers: number }> = {
+// Newer hulls set rayY: where the cargo-spot rays start (above any mast or sail). Spots were picked from the models' top profiles.
+const HULLS: Record<Kind, { model: Model; scale: number; deck: [number, number][]; layers: number; rayY?: number }> = {
   corsair: pirate('pirate/ship-pirate-small', .8),
   raider: pirate('pirate/ship-pirate-medium', .75),
   galleon: pirate('pirate/ship-pirate-large', .75),
   ghost: pirate('pirate/ship-ghost', .75),
   container: { model: 'ship-cargo-c', scale: 1, deck: [[1.6, -.75], [1.6, .75], [-1, -.75], [-1, .75]], layers: 2 },
+  cargoA: { model: 'ship-cargo-a', scale: 1, deck: [[-3.5, -.75], [-3.5, .75], [0, -.75], [0, .75]], layers: 1, rayY: 4.4 },
+  liner: { model: 'ship-ocean-liner', scale: .45, deck: [[-3.1, -.5], [-3.1, .5], [3.1, -.5], [3.1, .5]], layers: 1, rayY: 5 },
+  tug: { model: 'boat-tug-a', scale: 2, deck: [[-2, -1], [-2, 1], [1, -1], [1, 1]], layers: 1, rayY: 5.5 },
+  tugSmall: { model: 'boat-tug-c', scale: 2, deck: [[-1, -1], [-1, 1], [1, -1], [1, 1]], layers: 1, rayY: 4.6 },
+  sail: { model: 'boat-sail-a', scale: 1.8, deck: [[-1.8, -.96], [-1.8, .96], [0, -.96], [0, .96]], layers: 1, rayY: 9.5 },
+  speed: { model: 'boat-speed-a', scale: 2.2, deck: [[-1.1, -1.17], [-1.1, 1.17], [1.1, -1.17], [1.1, 1.17]], layers: 1, rayY: 4.3 },
+  rowLarge: { model: 'boat-row-large', scale: 2.2, deck: [[-1.6, 0], [0, 0], [1.6, 0]], layers: 1, rayY: 3 },
+  house: { model: 'boat-house-a', scale: 1.5, deck: [[-1.5, -1.2], [-1.5, 1.2], [1.5, -1.2], [1.5, 1.2]], layers: 1, rayY: 4.3 },
+  merchant: pirate('pirate/ship-medium', .75),
+  sailer: pirate('pirate/ship-small', .8),
+  rowSmall: { model: 'pirate/boat-row-small', scale: 2.4, deck: [[-1.4, 0], [0, 0], [1.4, 0]], layers: 1, rayY: 3 },
   fishing: { model: 'boat-fishing-small', scale: 1.5, deck: [[-1.4, -.5], [-1.4, .5], [-2.2, -.5], [-2.2, .5]], layers: 1 },
 };
+
+const CONTAINERS = new Set<Kind>(['container', 'cargoA']);
 
 /** Builds a ship; `deck` is where cargo goes, found by looking down onto the model. */
 export function makeShip(kind: Kind) {
@@ -109,9 +134,9 @@ export function makeShip(kind: Kind) {
   group.updateMatrixWorld(true);
   const down = new THREE.Raycaster(), deck: THREE.Vector3[] = [];
   for (let layer = 0; layer < h.layers; layer++) for (const [x, z] of h.deck) {
-    down.set(new THREE.Vector3(x, 2.4, z), new THREE.Vector3(0, -1, 0));
+    down.set(new THREE.Vector3(x, h.rayY ?? 2.4, z), new THREE.Vector3(0, -1, 0));
     const y = down.intersectObject(group, true)[0]?.point.y ?? 1;
-    deck.push(new THREE.Vector3(x, y + layer * .85 + (kind === 'container' ? 0 : .28), z));
+    deck.push(new THREE.Vector3(x, y + layer * .85 + (CONTAINERS.has(kind) ? 0 : .28), z));
   }
   return { group, deck };
 }
@@ -119,7 +144,7 @@ export function makeShip(kind: Kind) {
 /** One piece of cargo for a ship: chests, containers or fish crates. */
 export function makeCargo(kind: Kind, i: number) {
   const g = new THREE.Group();
-  if (kind === 'container') g.add(model((['cargo-container-a', 'cargo-container-b', 'cargo-container-c'] as const)[i % 3], .8));
+  if (CONTAINERS.has(kind)) g.add(model((['cargo-container-a', 'cargo-container-b', 'cargo-container-c'] as const)[i % 3], .8));
   else if (kind !== 'fishing') {
     g.add(model('pirate/chest', .9));
   } else {

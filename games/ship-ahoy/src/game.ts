@@ -191,9 +191,9 @@ addEventListener('keydown', e => {
   e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur();
   if (e.key === 'ArrowLeft') held.set(-10, -1); else if (e.key === 'ArrowRight') held.set(-11, 1);
   else if (e.repeat) return;
-  else if (d && d[1] < 0) hornBtn();
-  else if (d) { if (!$('cargo').hidden) startCargo(); }
-  else goBtn();
+  else if (d && d[1] < 0) goBtn(); // up: go/stop
+  else if (d) { if (!$('cargo').hidden) startCargo(); } // down: load/unload
+  else hornBtn(); // OK: horn
 });
 addEventListener('keyup', e => {
   if (e.key === 'ArrowLeft') held.delete(-10); if (e.key === 'ArrowRight') held.delete(-11);
@@ -239,7 +239,7 @@ function update(dt: number) {
   const here = portHere();
   if (served && here !== served) served = null;
   const can = !!here && here !== served && !load;
-  $('cargo').hidden = !can; if (can) $('cargo').textContent = cargo.length ? '📦⬇️' : '📦⬆️';
+  $('cargo').hidden = !can; if (can) $('cargo').textContent = '📦⬇️'; // down arrow, like the remote's down key
   const to = ports[dest];
   $('arrow').style.background = '#' + to.color.toString(16).padStart(6, '0');
   $('arrow').style.transform = `rotate(${turnTo(me.a, Math.atan2(to.dock.z - me.z, to.dock.x - me.x))}rad)`;
