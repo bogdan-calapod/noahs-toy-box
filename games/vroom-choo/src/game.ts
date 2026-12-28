@@ -510,9 +510,9 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') { if (car) held.set(-10, -1); else if (!e.repeat && R.alt) flipSwitch(); }
   else if (e.key === 'ArrowRight') { if (car) held.set(-11, 1); else if (!e.repeat) turbo = !turbo; }
   else if (e.repeat) return;
-  else if (d && d[1] < 0) horn(veh.kind);
-  else if (d) { if (car) turbo = !turbo; else doDoors(); }
-  else goStop();
+  else if (d && d[1] < 0) goStop(); // up: go/stop
+  else if (d) { if (car) turbo = !turbo; else doDoors(); } // down: doors (trains) or turbo (cars)
+  else horn(veh.kind); // OK: horn
 });
 addEventListener('keyup', e => {
   if (e.key === 'ArrowLeft') held.delete(-10); if (e.key === 'ArrowRight') held.delete(-11);

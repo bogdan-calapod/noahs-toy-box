@@ -28,7 +28,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 ## TV / remote
 - The shell passes `?tv=1` to the launcher on Android TV (stored in localStorage; preview with `?tv=1`, clear with `?tv=0`). Games with `tv: false` in `launcher/games.js` are hidden there (My Pet).
 - Remote keys arrive as keyboard events. Launcher: left/right moves, OK opens. Hold Back (sent as Escape by `MainActivity`) for one second to leave a game. Back alone does nothing.
-- Vroom Choo menus: arrows move a ring between buttons, OK presses. Playing: OK go/stop, up horn. Trains: down doors, left junction switch, right turbo. Cars: left/right steer, down turbo.
+- Vroom Choo menus: arrows move a ring between buttons, OK presses. Playing: up go/stop, OK horn (same as Ship Ahoy). Trains: down doors, left junction switch, right turbo. Cars: left/right steer, down turbo.
 - Ship Ahoy: arrows move between ships; playing: left/right steer, up go/stop, OK horn, down load/unload (on TV the box button always shows a down arrow; on touch it shows up to load, down to unload).
 - Manifest has the TV launcher entry and banner (`res/drawable-xhdpi/banner.png`). Untested on a real TV; Play needs the TV form factor added in Console.
 
@@ -90,3 +90,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 Vroom Choo: 17 Kenney Train Kit trains added (subway, city, green metro, three trams, steam passenger and freight, diesels, container train, double-decker, bullet). Built and type-checked only: the browser tool died while loading the page, so it has not been seen running.
 - 2026-12-28 Vroom Choo: Kenney trains now have spinning wheels (checked numerically in Node: positions and axle direction; not seen on screen).
 - 2026-12-28 Vroom Choo: the steam train's coupling rod now circles with the wheels. Fixed blurry/pixelated rendering: menu thumbnails drawn after start left the renderer at 480x240; thumbnail() now restores size, pixel ratio and clear colour.
+- 2026-12-28 Vroom Choo remote: up = go/stop, OK = horn.
