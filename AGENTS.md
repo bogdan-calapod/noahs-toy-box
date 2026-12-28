@@ -66,9 +66,9 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - My Pet: https://claude.ai/artifact/QXiUVjc3xqaoreapJ6thBD
 
 ## Web deploy
-- https://toybox.noahbox.org is served by LXC CT 123 `toybox` (nginx, 192.168.1.196) on the Proxmox host .188, behind Caddy in CT 101.
-- Redeploy: `deploy/deploy.sh` (`--build` to rebuild first). Cache rules are in `deploy/nginx-toybox.conf`.
-- Moving to Cloudflare Pages: `.github/workflows/web-deploy.yml` deploys on every push to `main` (needs secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`); `launcher/_headers` has the cache rules. Pages rejects files over 25 MiB, so that workflow shrinks the music to 32 kbps.
+- https://toybox.noahbox.org is Cloudflare Pages (project `noahs-toy-box`). `.github/workflows/web-deploy.yml` deploys on every push to `main`; secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. `launcher/_headers` has the cache rules.
+- Pages rejects files over 25 MiB, so the workflow shrinks the music to 32 kbps.
+- The old home server (LXC CT 123, nginx) is gone; AdGuard resolves the name straight to Cloudflare.
 
 ## Log
 - 2026-12-25 Vroom Choo built: 2D, then 3D, car steering, loops, APK.
@@ -80,3 +80,5 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 Both pipelines run on push to main: Play internal build, and web to Cloudflare Pages (domain still to be pointed at Pages).
 - 2026-12-28 Web deploy workflow: ffmpeg needs an explicit -f mp3 for the shrunken music.
 - 2026-12-28 TV support: launcher hides My Pet, d-pad and Back-hold controls in Vroom Choo and Ship Ahoy (tested in the web preview with keys only).
+- 2026-12-28 Web moved to Cloudflare Pages; the home LXC was destroyed and `deploy/` removed.
+- 2026-12-28 Ship Ahoy was blank on an old Philips TV (Android 8, 1 GB): build target is now chrome61, models parse one at a time, and Ship Ahoy/Vroom Choo show script errors on screen. Not yet confirmed on the TV.

@@ -56,12 +56,16 @@ function kit(url: string) {
 }
 const water = kit(colormap), pirates = kit(pirateColormap);
 /** Parses every Kenney model once; await before building anything. */
-export const loaded = Promise.all([water.ready, pirates.ready, ...(Object.keys(FILES) as Model[]).map(async n => {
-  const gltf = await new GLTFLoader().parseAsync(new Uint8Array(FILES[n]).buffer, '');
-  const material = (n.startsWith('pirate/') ? pirates : water).material;
-  gltf.scene.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = material; });
-  models.set(n, gltf.scene);
-})]);
+export const loaded = (async () => {
+  await Promise.all([water.ready, pirates.ready]);
+  // one at a time: parsing all of them at once runs a 1 GB TV out of memory
+  for (const n of Object.keys(FILES) as Model[]) {
+    const gltf = await new GLTFLoader().parseAsync(new Uint8Array(FILES[n]).buffer, '');
+    const material = (n.startsWith('pirate/') ? pirates : water).material;
+    gltf.scene.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = material; });
+    models.set(n, gltf.scene);
+  }
+})();
 /** A copy of a model, bow along +x. */
 export function model(n: Model, scale = 1) {
   const g = new THREE.Group(), m = models.get(n)!.clone();

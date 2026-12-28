@@ -35,4 +35,10 @@ button.on{background:#ffc400}
 </div>
 <div id="pick"></div>
 <button class="a" id="box" aria-label="Toy box">🧸</button>
+<script>
+// If a game fails to start (old TV WebView), say why on screen instead of showing nothing.
+function showErr(m){var d=document.createElement('pre');d.style.cssText='position:fixed;left:0;top:0;right:0;z-index:99;margin:0;padding:8px;background:#fff;color:#c00;font:16px monospace;white-space:pre-wrap';d.textContent=m;(document.body||document.documentElement).appendChild(d)}
+addEventListener('error',function(e){showErr((e.message||'error')+' '+String(e.filename||'').split('/').pop()+':'+e.lineno)});
+addEventListener('unhandledrejection',function(e){showErr('promise: '+(e.reason&&e.reason.message||e.reason))});
+</script>
 <script src="game.js"></script></body></html>
