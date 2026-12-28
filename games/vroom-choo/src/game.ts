@@ -153,6 +153,10 @@ const rr = (x: number, y: number, w: number, h: number, r: number, fill: string,
 const circle = (x: number, y: number, r: number, fill: string, c = g) => { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
 const text = (s: string, x: number, y: number, size: number, fill = '#fff', c = g) => { c.fillStyle = fill; c.font = `bold ${size}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y); };
 
+const goStop = () => { going = !going; if (going) doors = 0; };
+const doDoors = () => { if (speed < 5) { doors = 4; chime(); } else tone(180, .2, 'square'); }; // doors stay shut while moving
+const flipSwitch = () => { useAlt = !useAlt; tone(useAlt ? 700 : 500, .15, 'triangle', .2); };
+
 function start() {
   R = routes(track, 2); useAlt = curAlt = false; speed = 0; going = turbo = false; doors = 0;
   const m = R.main;
@@ -374,6 +378,42 @@ function draw() {
       text(t.name, x + cw / 2, y + ch - 22 * U, 22 * U);
     });
   } else drawPlay();
+  if (mode !== 'play') drawRemote();
+}
+
+// ---------- remote (TV): arrows move a ring between buttons, OK presses, holding Back/Escape leaves ----------
+let kbd = false, focus: { x: number; y: number } | null = null, escHeld = 0;
+function drawRemote() {
+  if (escHeld) { // fills like the home button while Back is held
+    const f = Math.min(1, (performance.now() - escHeld) / 1000), cx = W / 2, cy = H / 2, r = 70 * U;
+    circle(cx, cy, r + 8 * U, 'rgba(0,0,0,.5)');
+    g.fillStyle = '#ffc400'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + f * 2 * Math.PI); g.fill();
+    text('🏠', cx, cy, 50 * U);
+  }
+  if (!kbd) return;
+  const b = focused();
+  if (!b) return;
+  g.lineWidth = 8 * U; g.strokeStyle = '#fff'; g.beginPath(); g.roundRect(b.x - 4 * U, b.y - 4 * U, b.w + 8 * U, b.h + 8 * U, 24 * U); g.stroke();
+  g.lineWidth = 3 * U; g.strokeStyle = '#e8284a'; g.beginPath(); g.roundRect(b.x - 8 * U, b.y - 8 * U, b.w + 16 * U, b.h + 16 * U, 28 * U); g.stroke();
+}
+function focused(): Btn | null {
+  const at = focus && buttons.find(b => hit(b, focus!.x, focus!.y));
+  if (at) return at;
+  const first = (mode === 'vehicle' ? buttons[5] : mode === 'track' ? buttons[1] : null) ?? buttons[0] ?? null;
+  if (first) focus = { x: first.x + first.w / 2, y: first.y + first.h / 2 };
+  return first;
+}
+function moveFocus(dx: number, dy: number) {
+  const f = focused(); if (!f) return;
+  const fx = f.x + f.w / 2, fy = f.y + f.h / 2;
+  let best: Btn | null = null, bs = 1e9;
+  for (const b of buttons) {
+    if (b === f) continue;
+    const vx = b.x + b.w / 2 - fx, vy = b.y + b.h / 2 - fy, along = vx * dx + vy * dy, across = Math.abs(vx * dy - vy * dx);
+    if (along <= 1) continue;
+    const sc = along + 2 * across; if (sc < bs) { bs = sc; best = b; }
+  }
+  if (best) { focus = { x: best.x + best.w / 2, y: best.y + best.h / 2 }; tap(); }
 }
 
 function drawPlay() {
@@ -399,24 +439,21 @@ function drawPlay() {
   const x = W - bar + 12 * U, w = bar - 24 * U;
   const slot = (H - 20 * U) / 4, bh = slot - 10 * U;
   const icon = (s: string, i: number, scale = 1) => text(s, x + w / 2, 12 * U + i * slot + bh / 2, Math.min(52 * U, bh * .55) * scale);
-  button(x, 12 * U, w, bh, going ? '#e53935' : '#2eaf4a', () => { going = !going; if (going) doors = 0; });
+  button(x, 12 * U, w, bh, going ? '#e53935' : '#2eaf4a', goStop);
   icon(going ? 'STOP' : 'GO', 0, .65);
   button(x, 12 * U + slot, w, bh, turbo ? '#ff7a00' : '#6b7280', () => { turbo = !turbo; });
   icon('⚡', 1);
   button(x, 12 * U + 2 * slot, w, bh, '#1677e6', () => horn(veh.kind));
   icon('📣', 2);
   if (veh.kind !== 'car') { // only trains have doors
-    button(x, 12 * U + 3 * slot, w, bh, '#8a3ffc', () => {
-      if (speed < 5) { doors = 4; chime(); }
-      else tone(180, .2, 'square'); // doors stay shut while moving
-    });
+    button(x, 12 * U + 3 * slot, w, bh, '#8a3ffc', doDoors);
     icon('🚪', 3);
   }
 
   // junction switch: the arrow shows where the next pass through the fork goes
   if (R.alt && !car) {
     const s = 92 * U;
-    button(W - bar - s - 12 * U, H - s - 14 * U, s, s, useAlt ? '#ff7a00' : '#ffc400', () => { useAlt = !useAlt; tone(useAlt ? 700 : 500, .15, 'triangle', .2); });
+    button(W - bar - s - 12 * U, H - s - 14 * U, s, s, useAlt ? '#ff7a00' : '#ffc400', flipSwitch);
     text(useAlt ? '↪' : '⬆', W - bar - s / 2 - 12 * U, H - s / 2 - 14 * U, 56 * U, '#223');
   }
   const cs = 64 * U;
@@ -440,8 +477,28 @@ cv.addEventListener('pointerdown', e => {
   dtLast = 0; draw(); // refresh hit areas so a second touch can't use the previous screen
 });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { held.delete((e as PointerEvent).pointerId); if ((e as PointerEvent).pointerId === homePointer) homeHeld = 0; });
-addEventListener('keydown', e => { if (e.key === 'ArrowLeft') held.set(-10, -1); if (e.key === 'ArrowRight') held.set(-11, 1); });
-addEventListener('keyup', e => { if (e.key === 'ArrowLeft') held.delete(-10); if (e.key === 'ArrowRight') held.delete(-11); });
+const DIRS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!e.repeat) escHeld = homeHeld = performance.now(); return; }
+  const d = DIRS[e.key]; if (!d && e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault(); kbd = true;
+  if (mode !== 'play') {
+    if (d) moveFocus(d[0], d[1]); else if (!e.repeat) { focused()?.tap(); focus = null; dtLast = 0; draw(); }
+    return;
+  }
+  const car = veh.kind === 'car';
+  if (e.key === 'ArrowLeft') { if (car) held.set(-10, -1); else if (!e.repeat && R.alt) flipSwitch(); }
+  else if (e.key === 'ArrowRight') { if (car) held.set(-11, 1); else if (!e.repeat) turbo = !turbo; }
+  else if (e.repeat) return;
+  else if (d && d[1] < 0) horn(veh.kind);
+  else if (d) { if (car) turbo = !turbo; else doDoors(); }
+  else goStop();
+});
+addEventListener('keyup', e => {
+  if (e.key === 'ArrowLeft') held.delete(-10); if (e.key === 'ArrowRight') held.delete(-11);
+  if (e.key === 'Escape') escHeld = homeHeld = 0;
+});
+addEventListener('pointerdown', () => { kbd = false; }, true);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 
 function resize() {
@@ -455,7 +512,10 @@ addEventListener('resize', resize); resize();
 let last = performance.now();
 function frame(now: number) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (homeHeld && now - homeHeld > 1000) { homeHeld = 0; mode = 'vehicle'; going = false; }
+  if (homeHeld && now - homeHeld > 1000) {
+    homeHeld = escHeld = 0; going = false; focus = null;
+    if (mode === 'vehicle') location.href = '../index.html'; else mode = 'vehicle';
+  }
   dtLast = dt; update(dt); draw(); ambience();
   requestAnimationFrame(frame);
 }

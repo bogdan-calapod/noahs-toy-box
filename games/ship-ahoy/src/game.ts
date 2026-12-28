@@ -152,8 +152,6 @@ for (const [id, dir] of [['left', -1], ['right', 1]] as const) {
   b.addEventListener('pointerdown', e => { held.set(e.pointerId, dir); b.classList.add('on'); });
   for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, e => { held.delete((e as PointerEvent).pointerId); b.classList.remove('on'); });
 }
-addEventListener('keydown', e => { if (e.key === 'ArrowLeft') held.set(-10, -1); if (e.key === 'ArrowRight') held.set(-11, 1); });
-addEventListener('keyup', e => { if (e.key === 'ArrowLeft') held.delete(-10); if (e.key === 'ArrowRight') held.delete(-11); });
 $('go').addEventListener('pointerdown', () => { if (load) return; me.going = !me.going; $('go').textContent = me.going ? '⏹️' : '▶️'; });
 $('horn').addEventListener('pointerdown', () => { tone(spec.horn, 1.1, 'sawtooth', .12); tone(spec.horn * 1.26, 1.1, 'sawtooth', .08); });
 $('cargo').addEventListener('pointerdown', startCargo);
@@ -163,6 +161,44 @@ $('home').addEventListener('pointerdown', () => { homeTimer = window.setTimeout(
 for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('home').addEventListener(n, () => { clearTimeout(homeTimer); $('home').classList.remove('on'); });
 $('box').addEventListener('click', () => { location.href = '../index.html'; });
 addEventListener('contextmenu', e => e.preventDefault());
+
+// ---- remote (TV): arrows steer or move a ring between cards, OK picks, holding Back/Escape leaves ----
+const goBtn = () => $('go').dispatchEvent(new PointerEvent('pointerdown'));
+const hornBtn = () => $('horn').dispatchEvent(new PointerEvent('pointerdown'));
+function moveFocus(dx: number, dy: number) {
+  const list = [...document.querySelectorAll<HTMLButtonElement>('#pick button, #box')].filter(b => !b.closest('[hidden]') && !b.hidden);
+  const f = list.find(b => b === document.activeElement);
+  if (!f) { list[0]?.focus(); return; }
+  const r = f.getBoundingClientRect(); let best: HTMLElement | null = null, bs = 1e9;
+  for (const b of list) {
+    if (b === f) continue;
+    const q = b.getBoundingClientRect(), vx = q.x + q.width / 2 - r.x - r.width / 2, vy = q.y + q.height / 2 - r.y - r.height / 2;
+    const along = vx * dx + vy * dy; if (along <= 1) continue;
+    const sc = along + 2 * Math.abs(vx * dy - vy * dx); if (sc < bs) { bs = sc; best = b; }
+  }
+  best?.focus();
+}
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { // hold to leave: back to the ships, or to the toy box from the ship picker
+    if (e.repeat) return;
+    if (playing) $('home').dispatchEvent(new PointerEvent('pointerdown'));
+    else { $('box').classList.add('on'); homeTimer = window.setTimeout(() => { location.href = '../index.html'; }, 900); }
+    return;
+  }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!d && e.key !== 'Enter' && e.key !== ' ') return;
+  if (!playing) { if (d) { e.preventDefault(); moveFocus(d[0], d[1]); } else if (!document.activeElement || document.activeElement === document.body) { e.preventDefault(); moveFocus(1, 0); } return; }
+  e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur();
+  if (e.key === 'ArrowLeft') held.set(-10, -1); else if (e.key === 'ArrowRight') held.set(-11, 1);
+  else if (e.repeat) return;
+  else if (d && d[1] < 0) hornBtn();
+  else if (d) { if (!$('cargo').hidden) startCargo(); }
+  else goBtn();
+});
+addEventListener('keyup', e => {
+  if (e.key === 'ArrowLeft') held.delete(-10); if (e.key === 'ArrowRight') held.delete(-11);
+  if (e.key === 'Escape') { $('home').dispatchEvent(new PointerEvent('pointerup')); clearTimeout(homeTimer); $('box').classList.remove('on'); }
+});
 
 // ---- loop ----
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));

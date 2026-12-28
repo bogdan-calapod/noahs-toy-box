@@ -1,6 +1,9 @@
 package com.noah.toybox;
 
 import android.app.Activity;
+import android.app.UiModeManager;
+import android.content.res.Configuration;
+import android.view.KeyEvent;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -19,8 +22,9 @@ public class MainActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true); // games save progress
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient()); // keep launcher/game links inside the app
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl("file:///android_asset/index.html?tv=" + (isTv() ? "1" : "0"));
         setContentView(web);
+        web.requestFocus(); // remote d-pad keys go to the page
     }
 
     @Override
@@ -34,6 +38,25 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() { super.onPause(); web.onPause(); web.pauseTimers(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); }
+
+    private boolean isTv() {
+        UiModeManager u = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        return u.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION
+            || getPackageManager().hasSystemFeature("android.software.leanback");
+    }
+
+    // Back is handed to the page as an Escape key. The games leave only after a one-second hold.
+    private void sendEscape(String type) {
+        web.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('" + type + "',{key:'Escape'}))", null);
+    }
+    @Override public boolean onKeyDown(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_BACK) { if (e.getRepeatCount() == 0) sendEscape("keydown"); return true; }
+        return super.onKeyDown(code, e);
+    }
+    @Override public boolean onKeyUp(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_BACK) { sendEscape("keyup"); return true; }
+        return super.onKeyUp(code, e);
+    }
 
     // Back does nothing, so a small child can't leave by accident.
     @Override public void onBackPressed() { }

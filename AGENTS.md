@@ -25,6 +25,13 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - Play internal track: every push to `main` (except docs/deploy/web-only files) or run the "Internal Build and Submit" workflow (`.github/workflows/android-submission.yml`). Secrets: `SERVICE_ACCOUNT_JSON`, `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`. CI sets versionCode to the run number. Play signs with its own key; `family.keystore` is only the upload key. The first release must be uploaded by hand in Play Console: run the workflow with "upload" off and download the `app-aab` artifact.
 - `android/family.keystore` is **not** committed. Updates must be signed with the same key.
 
+## TV / remote
+- The shell passes `?tv=1` to the launcher on Android TV (stored in localStorage; preview with `?tv=1`, clear with `?tv=0`). Games with `tv: false` in `launcher/games.js` are hidden there (My Pet).
+- Remote keys arrive as keyboard events. Launcher: left/right moves, OK opens. Hold Back (sent as Escape by `MainActivity`) for one second to leave a game. Back alone does nothing.
+- Vroom Choo menus: arrows move a ring between buttons, OK presses. Playing: OK go/stop, up horn. Trains: down doors, left junction switch, right turbo. Cars: left/right steer, down turbo.
+- Ship Ahoy: arrows move between ships; playing: left/right steer, OK go/stop, up horn, down load/unload.
+- Manifest has the TV launcher entry and banner (`res/drawable-xhdpi/banner.png`). Untested on a real TV; Play needs the TV form factor added in Console.
+
 ## Games
 ### vroom-choo (three.js)
 - Metro, CFR-style, express trains and toy racers. Trains look like wooden toys, which the owner likes.
@@ -72,3 +79,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-27 Web deploy to toybox.noahbox.org in LXC CT 123; Cloudflare Pages workflow kept for later.
 - 2026-12-28 Both pipelines run on push to main: Play internal build, and web to Cloudflare Pages (domain still to be pointed at Pages).
 - 2026-12-28 Web deploy workflow: ffmpeg needs an explicit -f mp3 for the shrunken music.
+- 2026-12-28 TV support: launcher hides My Pet, d-pad and Back-hold controls in Vroom Choo and Ship Ahoy (tested in the web preview with keys only).

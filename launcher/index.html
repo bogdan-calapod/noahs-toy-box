@@ -7,16 +7,28 @@
 html,body{margin:0;height:100%;background:#1677e6;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none}
 main{min-height:100%;display:flex;flex-wrap:wrap;gap:4vw;align-items:center;justify-content:center;padding:4vh 4vw;box-sizing:border-box}
 a{display:flex;flex-direction:column;align-items:center;gap:3vh;width:min(28vw,60vh);padding:5vh 0;border-radius:32px;text-decoration:none;color:#223;font-weight:bold;font-size:max(20px,6vh);box-shadow:0 8px 0 rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent}
+a:focus{outline:1.4vh solid #fff;outline-offset:1vh;transform:scale(1.06)}
 a:active{transform:translateY(5px)}
 img{width:60%;border-radius:20%}
 </style></head>
 <body><main id="m"></main>
 <script src="games.js"></script>
 <script>
-for (const g of window.GAMES) {
+// The Android shell adds ?tv=0 or ?tv=1; the choice is remembered for the games' back button. Preview: ?tv=1
+const q = new URLSearchParams(location.search).get('tv');
+if (q !== null) localStorage.tv = q;
+const tv = localStorage.tv === '1';
+for (const g of window.GAMES.filter(g => !tv || g.tv !== false)) {
   const a = document.createElement('a'), img = document.createElement('img'), label = document.createElement('span');
   a.href = `${g.id}/index.html`; a.style.background = g.color;
   img.src = `${g.id}/icon.png`; img.alt = ''; label.textContent = g.name;
   a.append(img, label); document.getElementById('m').append(a);
 }
+// Remote: left/right move between games, OK opens one.
+addEventListener('keydown', e => {
+  const l = [...document.querySelectorAll('a')], i = l.indexOf(document.activeElement);
+  const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (d) { l[i < 0 ? 0 : (i + d + l.length) % l.length].focus(); e.preventDefault(); }
+  else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); l[i].click(); }
+});
 </script></body></html>
