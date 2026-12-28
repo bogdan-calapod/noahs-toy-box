@@ -9,7 +9,7 @@ const SWELLS = [{ a: .5, len: 36, dir: .5, sp: .55 }, { a: .3, len: 29, dir: 1.5
   .map(s => { const k = Math.PI * 2 / s.len; return { a: s.a, kx: Math.cos(s.dir) * k, kz: Math.sin(s.dir) * k, w: k * s.sp * 4 }; });
 
 export class Waves {
-  amp = 0; // wave height: 0 calm, 0.6 in rain, 30 in a storm
+  amp = 0; // wave height: 0 calm, 0.6 in rain, 20 in a storm
   land: { x: number; z: number; r: number }[] = []; // islands and ports: the sea settles down near them
   t = 0;
   hx = 0; hz = 0; // slope of the last sampled height
@@ -47,7 +47,7 @@ export class Waves {
   /** Follows the weather: level 0 clear, 1 rain, 2 storm. */
   step(dt: number, level: number) {
     this.t += dt;
-    this.amp = level <= 0 ? 0 : level <= 1 ? .6 * level : .6 + 29.4 * (level - 1);
+    this.amp = level <= 0 ? 0 : level <= 1 ? .6 * level : .6 + 19.4 * (level - 1);
   }
 
   /** Height of the sea at a world position; also leaves the slope in hx, hz. */
