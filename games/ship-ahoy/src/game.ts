@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SHIPS, TRAFFIC, loaded, model, makeShip, makeCargo } from './ships';
 import { Island, Port, makeIsland, makePort, buoys, seaTexture, rng } from './world';
 
+const TV = localStorage.tv === '1'; // set by the launcher on Android TV
 const $ = (id: string) => document.getElementById(id)!;
 const canvas = $('gl') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -239,7 +240,7 @@ function update(dt: number) {
   const here = portHere();
   if (served && here !== served) served = null;
   const can = !!here && here !== served && !load;
-  $('cargo').hidden = !can; if (can) $('cargo').textContent = '📦⬇️'; // down arrow, like the remote's down key
+  $('cargo').hidden = !can; if (can) $('cargo').textContent = TV || cargo.length ? '📦⬇️' : '📦⬆️'; // on TV always a down arrow, like the remote's down key
   const to = ports[dest];
   $('arrow').style.background = '#' + to.color.toString(16).padStart(6, '0');
   $('arrow').style.transform = `rotate(${turnTo(me.a, Math.atan2(to.dock.z - me.z, to.dock.x - me.x))}rad)`;

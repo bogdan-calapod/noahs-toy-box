@@ -29,7 +29,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - The shell passes `?tv=1` to the launcher on Android TV (stored in localStorage; preview with `?tv=1`, clear with `?tv=0`). Games with `tv: false` in `launcher/games.js` are hidden there (My Pet).
 - Remote keys arrive as keyboard events. Launcher: left/right moves, OK opens. Hold Back (sent as Escape by `MainActivity`) for one second to leave a game. Back alone does nothing.
 - Vroom Choo menus: arrows move a ring between buttons, OK presses. Playing: OK go/stop, up horn. Trains: down doors, left junction switch, right turbo. Cars: left/right steer, down turbo.
-- Ship Ahoy: arrows move between ships; playing: left/right steer, up go/stop, OK horn, down load/unload (the box button shows a down arrow).
+- Ship Ahoy: arrows move between ships; playing: left/right steer, up go/stop, OK horn, down load/unload (on TV the box button always shows a down arrow; on touch it shows up to load, down to unload).
 - Manifest has the TV launcher entry and banner (`res/drawable-xhdpi/banner.png`). Untested on a real TV; Play needs the TV form factor added in Console.
 
 ## Games
@@ -83,4 +83,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 Web moved to Cloudflare Pages; the home LXC was destroyed and `deploy/` removed.
 - 2026-12-28 Ship Ahoy was blank on an old Philips TV (Android 8, 1 GB): build target is now chrome61, models parse one at a time, and Ship Ahoy/Vroom Choo show script errors on screen. Not yet confirmed on the TV.
 - 2026-12-28 Ship Ahoy: added 11 boats and a scrolling picker. Built and type-checked only; the browser tool was down, so not yet run.
-- 2026-12-28 Ship Ahoy remote: up = go/stop, OK = horn, down = load/unload; box button icon is always 📦⬇️.
+- 2026-12-28 Ship Ahoy remote: up = go/stop, OK = horn, down = load/unload; box button icon is always 📦⬇️ on TV only; touch keeps up arrow = load, down = unload.
