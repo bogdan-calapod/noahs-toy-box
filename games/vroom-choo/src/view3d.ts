@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { kitUnit } from './kit';
 
 export type P = { x: number; y: number };
-export type Vehicle = { kind: 'metro' | 'train' | 'rail' | 'car'; name: string; body: string; stripe: string; nose: string; cars: number; speed: number; steam?: boolean };
+export type Vehicle = { kind: 'metro' | 'train' | 'rail' | 'car'; name: string; body: string; stripe: string; nose: string; cars: number; speed: number; steam?: boolean; parts?: string[] /* Kenney train kit: one model per unit */ };
 export type Theme = 'tunnel' | 'country' | 'mountain' | 'race' | 'city' | 'desert' | 'snow' | 'beach' | 'toy';
 export type Loop = { x: number; y: number; a: number; r: number };
 
@@ -52,6 +53,7 @@ function door(g: THREE.Group, doors: THREE.Object3D[], x: number, y: number, z: 
 }
 
 export function buildUnit(v: Vehicle, i: number, wheels: THREE.Object3D[], doors: THREE.Object3D[]): THREE.Group {
+  if (v.parts) return kitUnit(v.parts[Math.min(i, v.parts.length - 1)]);
   const g = new THREE.Group(), head = i === 0, tail = i === v.cars - 1;
   const paint = mat(v.body, .35, .25), trim = mat(v.stripe, .4, .2), accent = mat(v.nose, .4, .2), dark = mat('#2a2d33', .7, .5), steel = mat('#8d949e', .35, .8);
   if (v.kind === 'car') {

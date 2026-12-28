@@ -74,7 +74,7 @@ export function model(n: Model, scale = 1) {
 /** Traffic: [model, scale]. */
 export const TRAFFIC: [Model, number][] = [['pirate/ship-medium', .7], ['ship-cargo-a', 1], ['pirate/ship-pirate-medium', .7], ['boat-tug-a', 1.6], ['pirate/ship-ghost', .7], ['boat-sail-a', 1.6], ['ship-ocean-liner', .7], ['pirate/boat-row-small', 1.3], ['pirate/ship-small', .7], ['boat-speed-a', 1.5], ['boat-house-a', 1.3], ['pirate/ship-pirate-large', .7], ['boat-tug-c', 1.6], ['boat-row-large', 1.3]];
 
-export type Kind = 'corsair' | 'raider' | 'galleon' | 'ghost' | 'container' | 'fishing' | 'cargoA' | 'liner' | 'tug' | 'tugSmall' | 'sail' | 'speed' | 'rowLarge' | 'house' | 'merchant' | 'sailer' | 'rowSmall';
+export type Kind = 'corsair' | 'raider' | 'galleon' | 'ghost' | 'container' | 'fishing' | 'cargoA' | 'liner' | 'cruise' | 'tug' | 'tugSmall' | 'sail' | 'speed' | 'rowLarge' | 'house' | 'merchant' | 'sailer' | 'rowSmall';
 export const SHIPS: { kind: Kind; name: string; speed: number; turn: number; horn: number }[] = [
   { kind: 'corsair', name: 'Little pirate', speed: 12, turn: 1.5, horn: 175 },
   { kind: 'raider', name: 'Pirate ship', speed: 11, turn: 1.2, horn: 147 },
@@ -84,6 +84,7 @@ export const SHIPS: { kind: Kind; name: string; speed: number; turn: number; hor
   { kind: 'fishing', name: 'Fishing boat', speed: 10, turn: 1.6, horn: 220 },
   { kind: 'cargoA', name: 'Cargo ship', speed: 9, turn: .9, horn: 90 },
   { kind: 'liner', name: 'Ocean liner', speed: 9, turn: .8, horn: 73 },
+  { kind: 'cruise', name: 'Cruise ship', speed: 8, turn: .7, horn: 62 },
   { kind: 'tug', name: 'Tugboat', speed: 8, turn: 1.4, horn: 120 },
   { kind: 'tugSmall', name: 'Little tug', speed: 8, turn: 1.7, horn: 160 },
   { kind: 'sail', name: 'Sailboat', speed: 9, turn: 1.5, horn: 247 },
@@ -114,6 +115,7 @@ const HULLS: Record<Kind, { model: Model; scale: number; deck: [number, number][
   container: { model: 'ship-cargo-c', scale: 1, deck: [[1.6, -.75], [1.6, .75], [-1, -.75], [-1, .75]], layers: 2 },
   cargoA: { model: 'ship-cargo-a', scale: 1, deck: [[-3.5, -.75], [-3.5, .75], [0, -.75], [0, .75]], layers: 1, rayY: 4.4 },
   liner: { model: 'ship-ocean-liner', scale: .45, deck: [[-3.1, -.5], [-3.1, .5], [3.1, -.5], [3.1, .5]], layers: 1, rayY: 5 },
+  cruise: { model: 'ship-ocean-liner', scale: .7, deck: [[-4.9, -.78], [-4.9, .78], [4.9, -.78], [4.9, .78]], layers: 1, rayY: 7.3 }, // same size as the traffic liner
   tug: { model: 'boat-tug-a', scale: 2, deck: [[-2, -1], [-2, 1], [1, -1], [1, 1]], layers: 1, rayY: 5.5 },
   tugSmall: { model: 'boat-tug-c', scale: 2, deck: [[-1, -1], [-1, 1], [1, -1], [1, 1]], layers: 1, rayY: 4.6 },
   sail: { model: 'boat-sail-a', scale: 1.8, deck: [[-1.8, -.96], [-1.8, .96], [0, -.96], [0, .96]], layers: 1, rayY: 9.5 },

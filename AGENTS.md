@@ -35,6 +35,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 ## Games
 ### vroom-choo (three.js)
 - Metro, CFR-style, express trains and toy racers. Trains look like wooden toys, which the owner likes.
+- Kenney "Train Kit" 1.1 (CC0, licence in `src/models/`): 17 extra trains built from its models (`parts` in the vehicle list, `kit.ts`). Texture stripped, `colormap.png` applied in code; models parse one at a time after start, thumbnails fill in when ready. They have no moving wheels or opening doors (the doors button only chimes).
 - Trains: go/stop, turbo, horn, doors (only when stopped), junction switch, stations beside the track.
 - Cars: hold left/right (can't leave the road), stars, jumps, two loop-the-loops, harmless traffic, no doors/jingle.
 - Sounds (BigSoundBank, CC0): train and car horns play only from the horn button; ride loop behind trains.
@@ -49,7 +50,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - Rejected: hand-built furry realistic models (the owner found them creepy).
 
 ### ship-ahoy (three.js)
-- 17 boats to pick from, in a scrolling row: four pirate ships (small, medium, large, ghost), container and cargo ships, ocean liner, fishing boat, two tugs, sailboat, speedboat, rowboat, houseboat, merchant ship, little sailer, pirate rowboat (every Kenney boat except the wreck). Steer left/right, go/stop, horn. Cargo spots for the newer boats (`rayY` hulls in `ships.ts`) were computed from the models' top profiles, not checked by eye.
+- 17 boats to pick from, in a scrolling row: four pirate ships (small, medium, large, ghost), container and cargo ships, ocean liner and a bigger cruise ship (same size as the traffic liner), fishing boat, two tugs, sailboat, speedboat, rowboat, houseboat, merchant ship, little sailer, pirate rowboat (every Kenney boat except the wreck). Steer left/right, go/stop, horn. Cargo spots for the newer boats (`rayY` hulls in `ships.ts`) were computed from the models' top profiles, not checked by eye.
 - Two port islands (red and blue lighthouses) placed at random each game; scenery islands are generated in chunks around the ship, so the sea is endless.
 - The big box button appears inside the buoy ring: load when empty, unload when full. The round arrow points to the next port.
 - Other ships pass through the player, like the traffic in Vroom Choo.
@@ -85,3 +86,5 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 Ship Ahoy: added 11 boats and a scrolling picker. Built and type-checked only; the browser tool was down, so not yet run.
 - 2026-12-28 Ship Ahoy remote: up = go/stop, OK = horn, down = load/unload; box button icon is always 📦⬇️ on TV only; touch keeps up arrow = load, down = unload.
 - 2026-12-28 Ship Ahoy picker: the focused card is scrolled to the middle of the row (explicit scrollLeft, for old TV WebViews). Untested; no browser available.
+- 2026-12-28 Ship Ahoy: added a big Cruise ship (the ocean liner model at .7). The kit has no other cruise-type model; kenney.nl blocks scripted downloads, so any more must be added by hand.
+- 2026-12-28 Vroom Choo: 17 Kenney Train Kit trains added (subway, city, green metro, three trams, steam passenger and freight, diesels, container train, double-decker, bullet). Built and type-checked only: the browser tool died while loading the page, so it has not been seen running.

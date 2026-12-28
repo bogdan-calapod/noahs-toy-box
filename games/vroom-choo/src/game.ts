@@ -2,6 +2,7 @@ import trainHorn from './sounds/train-horn.mp3';
 import carHorn from './sounds/car-horn.mp3';
 import metroLoop from './sounds/metro-loop.mp3';
 import { View, type Vehicle, type P, type Theme } from './view3d';
+import { kitReady, kitLoaded } from './kit';
 type Kind = Vehicle['kind'];
 
 const VEHICLES: Vehicle[] = [
@@ -14,6 +15,24 @@ const VEHICLES: Vehicle[] = [
   { kind: 'train', name: 'Sleeper', body: '#2d3f7c', stripe: '#d9d9d9', nose: '#8b1e2d', cars: 5, speed: 135 },
   { kind: 'rail', name: 'Red express', body: '#b5122a', stripe: '#d8d8d8', nose: '#4a4f57', cars: 5, speed: 240 },
   { kind: 'rail', name: 'Night express', body: '#1c2554', stripe: '#d0243a', nose: '#d0243a', cars: 5, speed: 220 },
+  // Kenney train kit: [head, middle..., tail]
+  { kind: 'metro', name: 'Subway', body: '', stripe: '', nose: '', cars: 4, speed: 175, parts: ['electric-subway-a', 'electric-subway-b', 'electric-subway-b', 'electric-subway-c'] },
+  { kind: 'metro', name: 'City metro', body: '', stripe: '', nose: '', cars: 4, speed: 165, parts: ['electric-city-a', 'electric-city-b', 'electric-city-b', 'electric-city-c'] },
+  { kind: 'metro', name: 'Green metro', body: '', stripe: '', nose: '', cars: 4, speed: 160, parts: ['electric-square-a', 'electric-square-b', 'electric-square-b', 'electric-square-c'] },
+  { kind: 'metro', name: 'Old tram', body: '', stripe: '', nose: '', cars: 2, speed: 110, parts: ['tram-classic', 'tram-classic'] },
+  { kind: 'metro', name: 'Modern tram', body: '', stripe: '', nose: '', cars: 2, speed: 130, parts: ['tram-modern', 'tram-modern'] },
+  { kind: 'metro', name: 'Round tram', body: '', stripe: '', nose: '', cars: 2, speed: 120, parts: ['tram-round', 'tram-round'] },
+  { kind: 'train', name: 'Green steam', body: '', stripe: '', nose: '', cars: 4, speed: 115, steam: true, parts: ['locomotive-a', 'locomotive-passenger-a', 'locomotive-passenger-b', 'locomotive-passenger-a'] },
+  { kind: 'train', name: 'Red steam', body: '', stripe: '', nose: '', cars: 4, speed: 115, steam: true, parts: ['locomotive-b', 'locomotive-passenger-b', 'locomotive-passenger-a', 'locomotive-passenger-b'] },
+  { kind: 'train', name: 'Blue steam', body: '', stripe: '', nose: '', cars: 4, speed: 120, steam: true, parts: ['locomotive-c', 'locomotive-passenger-a', 'locomotive-passenger-b', 'locomotive-passenger-a'] },
+  { kind: 'train', name: 'Coal train', body: '', stripe: '', nose: '', cars: 5, speed: 105, steam: true, parts: ['locomotive-b', 'carriage-coal', 'carriage-dirt', 'carriage-coal', 'carriage-dirt'] },
+  { kind: 'train', name: 'Wood train', body: '', stripe: '', nose: '', cars: 5, speed: 105, steam: true, parts: ['locomotive-c', 'carriage-lumber', 'carriage-wood', 'carriage-flatbed-wood', 'carriage-lumber'] },
+  { kind: 'train', name: 'Green diesel', body: '', stripe: '', nose: '', cars: 4, speed: 135, parts: ['diesel-box-a', 'diesel-box-b', 'diesel-box-b', 'diesel-box-c'] },
+  { kind: 'train', name: 'Orange diesel', body: '', stripe: '', nose: '', cars: 4, speed: 125, parts: ['diesel-a', 'carriage-box', 'carriage-tank', 'carriage-tank-large'] },
+  { kind: 'train', name: 'Red diesel', body: '', stripe: '', nose: '', cars: 4, speed: 125, parts: ['diesel-b', 'carriage-box', 'carriage-coal', 'carriage-wood'] },
+  { kind: 'train', name: 'Container train', body: '', stripe: '', nose: '', cars: 5, speed: 130, parts: ['diesel-c', 'carriage-container-blue', 'carriage-container-green', 'carriage-container-red', 'carriage-flatbed'] },
+  { kind: 'train', name: 'Yellow express', body: '', stripe: '', nose: '', cars: 4, speed: 150, parts: ['electric-double-a', 'electric-double-b', 'electric-double-b', 'electric-double-c'] },
+  { kind: 'rail', name: 'Bullet', body: '', stripe: '', nose: '', cars: 5, speed: 260, parts: ['electric-bullet-a', 'electric-bullet-b', 'electric-bullet-b', 'electric-bullet-b', 'electric-bullet-c'] },
   { kind: 'car', name: 'Flame', body: '#e8342a', stripe: '#ffc400', nose: '#ff7a00', cars: 1, speed: 230 },
   { kind: 'car', name: 'Blue bolt', body: '#1677e6', stripe: '#ffffff', nose: '#0b3f80', cars: 1, speed: 250 },
   { kind: 'car', name: 'Green monster', body: '#33b249', stripe: '#1b1b1b', nose: '#b6f000', cars: 1, speed: 190 },
@@ -334,7 +353,8 @@ function button(x: number, y: number, w: number, h: number, fill: string, tap: (
 
 const gl = document.getElementById('gl') as HTMLCanvasElement;
 const view3d = new View(gl);
-const thumbs = new Map(VEHICLES.map(v => { const i = new Image(); i.src = view3d.thumbnail(v); return [v, i]; }));
+const thumbs = new Map(VEHICLES.map(v => { const i = new Image(); if (!v.parts) i.src = view3d.thumbnail(v); return [v, i]; }));
+void kitReady.then(() => { for (const v of VEHICLES) if (v.parts) thumbs.get(v)!.src = view3d.thumbnail(v); });
 let cam = 0, dtLast = 0;
 
 function draw() {
@@ -355,11 +375,11 @@ function draw() {
       text(label, x + tw / 2, 50 * U, 30 * U);
     });
     const list = VEHICLES.filter(v => v.kind === tab);
-    const cols = list.length === 4 ? 2 : list.length, rows = Math.ceil(list.length / cols);
+    const rows = list.length === 4 ? 2 : list.length <= 3 ? 1 : list.length <= 8 ? 2 : 3, cols = Math.ceil(list.length / rows);
     const cw = (W - (cols + 1) * 14 * U) / cols, ch = (H - 110 * U - rows * 14 * U) / rows;
     list.forEach((v, i) => {
       const x = 14 * U + (i % cols) * (cw + 14 * U), y = 108 * U + Math.floor(i / cols) * (ch + 14 * U);
-      button(x, y, cw, ch, '#fff', () => { veh = v; mode = 'track'; tap(); });
+      button(x, y, cw, ch, '#fff', () => { if (v.parts && !kitLoaded) return; veh = v; mode = 'track'; tap(); }); // models still loading
       const iw = Math.min(cw * .96, (ch - 40 * U) * 2);
       g.drawImage(thumbs.get(v)!, x + (cw - iw) / 2, y + (ch - 40 * U - iw / 2) / 2 + 4 * U, iw, iw / 2);
       text(v.name, x + cw / 2, y + ch - 24 * U, 24 * U, '#223');
