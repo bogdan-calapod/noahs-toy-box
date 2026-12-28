@@ -163,6 +163,7 @@ $('cargo').addEventListener('pointerdown', startCargo);
 // auto -> sun -> rain -> storm -> auto; the corner mark shows automatic
 const cycleWeather = () => { $('weather').classList.toggle('auto', weather.cycle() === 'auto'); $('weather').textContent = weather.icon(); };
 $('weather').addEventListener('pointerdown', cycleWeather);
+if (TV) $('weather').hidden = true; // on TV the weather just stays automatic
 let homeTimer = 0;
 function toPick() { playing = false; music.pause(); weather.silence(); held.clear(); $('hud').hidden = true; $('pick').hidden = $('box').hidden = false; }
 $('home').addEventListener('pointerdown', () => { homeTimer = window.setTimeout(toPick, 900); $('home').classList.add('on'); });
@@ -209,7 +210,7 @@ addEventListener('keydown', e => {
     else { $('box').classList.add('on'); homeTimer = window.setTimeout(() => { location.href = '../index.html'; }, 900); }
     return;
   }
-  if (e.key === 'w' && playing) { if (!rep) cycleWeather(); return; } // the Android shell sends 'w' for a few spare remote keys
+  if (e.key === 'w' && playing && !TV) { if (!rep) cycleWeather(); return; } // the Android shell sends 'w' for a few spare remote keys
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (!d && e.key !== 'Enter' && e.key !== ' ') return;
   if (!playing) { if (d) { e.preventDefault(); moveFocus(d[0], d[1]); } else if (!document.activeElement || document.activeElement === document.body) { e.preventDefault(); moveFocus(1, 0); } return; }

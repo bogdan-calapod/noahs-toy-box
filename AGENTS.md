@@ -30,7 +30,6 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - Remote keys arrive as keyboard events. Launcher: left/right moves, OK opens. Hold Back (sent as Escape by `MainActivity`) for one second to leave a game. Back alone does nothing.
 - Vroom Choo menus: arrows move a ring between buttons, OK presses. Playing: up go/stop, OK horn (same as Ship Ahoy). Trains: down doors, left junction switch, right turbo. Cars: left/right steer, down turbo.
 - Ship Ahoy: arrows move between ships; playing: left/right steer, up go/stop, OK horn, down load/unload (on TV the box button always shows a down arrow; on touch it shows up to load, down to unload).
-- Ship Ahoy weather key on TV: the shell sends the letter `w` for Menu, Channel up/down, Red, Info and Play/Pause (spare keys; which ones a given remote delivers is unknown).
 - Manifest has the TV launcher entry and banner (`res/drawable-xhdpi/banner.png`). Untested on a real TV; Play needs the TV form factor added in Console.
 
 ## Games
@@ -52,7 +51,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 
 ### ship-ahoy (three.js)
 - 17 boats to pick from, in a scrolling row: four pirate ships (small, medium, large, ghost), container and cargo ships, ocean liner and a bigger cruise ship (same size as the traffic liner), fishing boat, two tugs, sailboat, speedboat, rowboat, houseboat, merchant ship, little sailer, pirate rowboat (every Kenney boat except the wreck). Steer left/right, go/stop, horn. Cargo spots for the newer boats (`rayY` hulls in `ships.ts`) were computed from the models' top profiles, not checked by eye.
-- Weather (`weather.ts`): automatic by default, drifting between clear, rain and storm every 45-90 s with a six-second fade; the top-right button cycles auto, sun, rain, storm (↻ mark = automatic). Looks and sound only: darker sky and sea, closer fog, rain streaks (fewer on TV), bigger bobbing, lightning flashes and soft thunder in storms, a quiet rain hiss. Never affects steering or speed.
+- Weather (`weather.ts`): automatic by default, drifting between clear, rain and storm every 45-90 s with a six-second fade; the top-right button cycles auto, sun, rain, storm (↻ mark = automatic); the button is hidden on TV, where it always stays automatic. Looks and sound only: darker sky and sea, closer fog, rain streaks (fewer on TV), bigger bobbing, lightning flashes and soft thunder in storms, a quiet rain hiss. Never affects steering or speed.
 - Two port islands (red and blue lighthouses) placed at random each game; scenery islands are generated in chunks around the ship, so the sea is endless.
 - The big box button appears inside the buoy ring: load when empty, unload when full. The round arrow points to the next port.
 - Other ships pass through the player, like the traffic in Vroom Choo.
@@ -96,3 +95,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-28 Remote keys act once per press in Vroom Choo and Ship Ahoy: a `down` set ignores repeats, because the TV WebView may not set `e.repeat` (a held OK was honking continuously).
 - 2026-12-28 Ship Ahoy picker on phone: cards were buttons with touch-action:none, so dragging never scrolled; the cards now allow pan-x and there are ◀ ▶ buttons (hidden on TV).
 - 2026-12-28 Ship Ahoy weather (auto/sun/rain/storm) added. Built and type-checked only; the browser tool is down so it has not been seen. Android key forwarding is also uncompiled until CI.
+- 2026-12-28 Weather button hidden on TV (stays automatic); removed the Android spare-key forwarding for it.
