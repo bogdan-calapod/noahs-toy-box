@@ -15,6 +15,7 @@ export class Waves {
   hx = 0; hz = 0; // slope of the last sampled height
   t01 = .5; k = 1; // last sample: 0 trough .. 1 crest, and how strong the waves were here
   readonly geometry: THREE.BufferGeometry;
+  readonly foamGeometry: THREE.BufferGeometry; // same triangles and heights, but with a foam-strength alpha per vertex
   private lx: Float32Array; private lz: Float32Array; private flat = true;
   private shore = 22; // distance from the coast over which waves fade away
 
@@ -37,6 +38,10 @@ export class Waves {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setIndex(idx); this.geometry = g;
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', g.attributes.position); fg.setAttribute('uv', g.attributes.uv); fg.setIndex(g.index);
+    fg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 === 3 ? 0 : 1)), 4)); // r, g, b, alpha
+    this.foamGeometry = fg;
   }
 
   /** Follows the weather: level 0 clear, 1 rain, 2 storm. */
@@ -64,23 +69,26 @@ export class Waves {
       if (!this.flat) {
         this.flat = true; const p = this.geometry.attributes.position as THREE.BufferAttribute, nr = this.geometry.attributes.normal as THREE.BufferAttribute;
         const co = this.geometry.attributes.color as THREE.BufferAttribute;
-        for (let v = 0; v < p.count; v++) { p.setY(v, 0); nr.setXYZ(v, 0, 1, 0); co.setXYZ(v, 1, 1, 1); } p.needsUpdate = nr.needsUpdate = co.needsUpdate = true;
+        for (let v = 0; v < p.count; v++) { p.setY(v, 0); nr.setXYZ(v, 0, 1, 0); co.setXYZ(v, 1, 1, 1); }
+        const fc = this.foamGeometry.attributes.color as THREE.BufferAttribute; for (let v = 0; v < fc.count; v++) fc.setW(v, 0); fc.needsUpdate = true;
+        p.needsUpdate = nr.needsUpdate = co.needsUpdate = true;
       }
       return;
     }
     this.flat = false;
     if (++this.frame % this.every) return;
     const p = this.geometry.attributes.position as THREE.BufferAttribute, nr = this.geometry.attributes.normal as THREE.BufferAttribute, co = this.geometry.attributes.color as THREE.BufferAttribute;
-    const depth = Math.min(1, this.amp / 1.5), foamAmt = Math.min(1, Math.max(0, (this.amp - 1) / 1.5)); // contrast and whitecaps grow with the waves
+    const depth = Math.min(1, this.amp / 1.5), foamAmt = Math.min(1, Math.max(0, (this.amp - .4) / 2)); // contrast and foam grow with the waves
+    const fc = this.foamGeometry.attributes.color as THREE.BufferAttribute, fa = fc.array as Float32Array;
     const pa = p.array as Float32Array, na = nr.array as Float32Array, ca = co.array as Float32Array, lx = this.lx, lz = this.lz;
     for (let v = 0; v < p.count; v++) {
       const y = this.sample(ox + lx[v], oz + lz[v]), ex = this.hx * 1.8, ez = this.hz * 1.8, l = Math.sqrt(ex * ex + 1 + ez * ez), i3 = v * 3;
       pa[i3 + 1] = y; na[i3] = -ex / l; na[i3 + 1] = 1 / l; na[i3 + 2] = -ez / l;
-      // troughs darker, crests lighter, the tallest crests white-capped (values above 1 brighten the sea's own blue towards white)
-      const t = this.t01, shade = 1 - depth * (1 - t) * .55, foam = foamAmt * this.k * Math.max(0, (t - .74) / .26), c = shade + foam * 11;
-      ca[i3] = ca[i3 + 1] = ca[i3 + 2] = c;
+      // troughs darker; foam strongest right at the crest, tapering down the slope
+      const t = this.t01, c = 1 - depth * (1 - t) * .55, f = Math.min(1, Math.max(0, (t - .5) / .45));
+      ca[i3] = ca[i3 + 1] = ca[i3 + 2] = c; fa[v * 4 + 3] = foamAmt * this.k * f * f * (3 - 2 * f);
     }
-    co.needsUpdate = true;
+    co.needsUpdate = true; fc.needsUpdate = true;
     p.needsUpdate = nr.needsUpdate = true;
   }
 }
@@ -97,4 +105,20 @@ export function addHeadlight(boat: THREE.Object3D, into: THREE.Object3D[]) {
   const cone = new THREE.ConeGeometry(len * .3, len, 20, 1, true).translate(0, -len / 2, 0).rotateZ(Math.PI / 2); // apex at the lamp, opening along +x
   const beam = new THREE.Mesh(cone, beamMat); beam.position.copy(lamp.position); beam.rotation.z = -.1; // tipped slightly towards the water
   lamp.visible = beam.visible = false; boat.add(lamp, beam); into.push(lamp, beam);
+}
+
+/** Speckled white foam on a see-through background, tiling seamlessly. */
+export function foamTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d')!; let seed = 11; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const blob = (px: number, py: number, rx: number, ry: number, rot: number, a: number) => {
+    for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) {
+      x.save(); x.translate(px + dx, py + dy); x.rotate(rot); x.scale(1, ry / rx);
+      const g = x.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.6, `rgba(255,255,255,${a * .55})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.beginPath(); x.arc(0, 0, rx, 0, 7); x.fill(); x.restore();
+    }
+  };
+  for (let i = 0; i < 90; i++) blob(rnd() * 256, rnd() * 256, 5 + rnd() * 12, 3 + rnd() * 6, rnd() * 3.14, .55 + rnd() * .4); // patches
+  for (let i = 0; i < 40; i++) blob(rnd() * 256, rnd() * 256, 14 + rnd() * 14, 2 + rnd() * 2, rnd() * 3.14, .5 + rnd() * .35); // streaks
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }

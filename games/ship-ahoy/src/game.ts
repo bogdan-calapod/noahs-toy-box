@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SHIPS, TRAFFIC, loaded, model, makeShip, makeCargo } from './ships';
 import { Island, Port, makeIsland, makePort, buoys, seaTexture, rng } from './world';
 import { Weather } from './weather';
-import { Waves, addHeadlight, lampMat, beamMat } from './waves';
+import { Waves, addHeadlight, lampMat, beamMat, foamTexture } from './waves';
 
 const TV = localStorage.tv === '1'; // set by the launcher on Android TV
 const $ = (id: string) => document.getElementById(id)!;
@@ -23,6 +23,10 @@ seaTex.repeat.set(SEA / TILE, SEA / TILE);
 const waves = new Waves(SEA / 2 * 1.1, TV ? 48 : 64, TV ? 32 : 42, SEA, TV ? 2 : 1);
 const sea = new THREE.Mesh(waves.geometry, new THREE.MeshLambertMaterial({ map: seaTex, vertexColors: true }));
 sea.frustumCulled = false; scene.add(sea);
+// foam on the wave tips: a see-through copy of the sea, lit by nothing, whose alpha is the foam strength at each vertex
+const FOAM = 60, foamTex = foamTexture(); foamTex.repeat.set(SEA / FOAM, SEA / FOAM);
+const foam = new THREE.Mesh(waves.foamGeometry, new THREE.MeshBasicMaterial({ map: foamTex, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+foam.frustumCulled = false; foam.visible = false; foam.renderOrder = 1; scene.add(foam);
 let seaDrift = 0;
 
 // ---- sound (synth) ----
@@ -281,6 +285,7 @@ function update(dt: number) {
   // the sea follows the ship; sliding the texture keeps the waves still in the world
   sea.position.set(me.x, 0, me.z); seaDrift += dt * .004 * weather.level; seaTex.offset.set((me.x / TILE + seaDrift) % 1, (-me.z / TILE + seaDrift * .6) % 1);
   waves.apply(me.x, me.z);
+  foam.visible = waves.amp > .2; foam.position.copy(sea.position); foamTex.offset.set((me.x / FOAM + seaDrift * 2) % 1, (-me.z / FOAM + seaDrift) % 1);
   const swell = ship.group.position.y * .6; // the camera rides the swell a little, so big waves are felt
   const want = new THREE.Vector3(me.x - Math.cos(me.a) * 22, 17 + swell, me.z - Math.sin(me.a) * 22);
   camera.position.lerp(want, Math.min(1, dt * 3));
