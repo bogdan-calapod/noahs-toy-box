@@ -11,6 +11,8 @@ button:focus-visible{outline:1.4vh solid #e8284a;outline-offset:.6vh}
 button.on{background:#ffc400}
 .a{position:fixed;width:19vh;height:19vh}
 #box,#home{left:3vw;top:3vh;width:15vh;height:15vh;font-size:8vh}
+#weather{right:3vw;top:3vh;width:15vh;height:15vh;font-size:8vh}
+#weather.auto::after{content:'↻';position:absolute;right:1.2vh;bottom:.2vh;font-size:5vh;line-height:1;color:#1677e6}
 #left{left:3vw;bottom:4vh}#right{left:calc(3vw + 23vh);bottom:4vh}
 #go{right:3vw;bottom:4vh}#horn{right:3vw;bottom:28vh}
 #cargo{left:50%;margin-left:-13vh;bottom:4vh;width:30vh;margin-left:-15vh;height:20vh;font-size:9vh;white-space:nowrap;background:#ffc400;animation:p .8s infinite alternate}
@@ -19,7 +21,10 @@ button.on{background:#ffc400}
 #arrow i{position:absolute;inset:0;display:flex;justify-content:center;font-style:normal;font-size:8vh;line-height:1;color:#fff;text-shadow:0 2px 3px #000}
 #pick{position:fixed;inset:0;display:flex;flex-wrap:nowrap;align-items:center;gap:2vw;padding:0 6vw;background:#8fd3ff;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;scroll-snap-type:x proximity;scroll-behavior:smooth}
 #pick::-webkit-scrollbar{display:none}
-#pick button{flex:none;scroll-snap-align:center}
+#pick button{flex:none;scroll-snap-align:center;touch-action:pan-x} /* buttons are touch-action:none elsewhere, which blocks dragging the row */
+.nav{position:fixed;top:50%;margin-top:-9vh;width:14vh;height:18vh;font-size:9vh;z-index:5}
+#pl{left:1vw}#pr{right:1vw}
+#pick[hidden]~.nav{display:none!important}
 #pick>:first-child{margin-left:auto}#pick>:last-child{margin-right:auto}
 #pick button{width:25vw;height:42vh;font-size:5vh}
 #pick img{width:100%;height:30vh;object-fit:contain}
@@ -33,10 +38,12 @@ button.on{background:#ffc400}
 <button class="a" id="home" aria-label="Back to ships">🏠</button>
 <div id="arrow"><i>▲</i></div>
 <button class="a" id="left" aria-label="Left">⬅️</button><button class="a" id="right" aria-label="Right">➡️</button>
+<button class="a" id="weather" aria-label="Weather">☀️</button>
 <button class="a" id="horn" aria-label="Horn">📯</button><button class="a" id="go" aria-label="Go or stop">▶️</button>
 <button id="cargo" class="a" hidden></button>
 </div>
 <div id="pick"></div>
+<button class="nav" id="pl" aria-label="Earlier ships">◀</button><button class="nav" id="pr" aria-label="More ships">▶</button>
 <button class="a" id="box" aria-label="Toy box">🧸</button>
 <script>
 // If a game fails to start (old TV WebView), say why on screen instead of showing nothing.

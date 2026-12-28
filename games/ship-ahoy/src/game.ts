@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SHIPS, TRAFFIC, loaded, model, makeShip, makeCargo } from './ships';
 import { Island, Port, makeIsland, makePort, buoys, seaTexture, rng } from './world';
+import { Weather } from './weather';
 
 const TV = localStorage.tv === '1'; // set by the launcher on Android TV
 const $ = (id: string) => document.getElementById(id)!;
@@ -10,7 +11,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fd3ff); scene.fog = new THREE.Fog(0x8fd3ff, 90, 230);
 const lights = () => { const sun = new THREE.DirectionalLight(0xfff2d0, 1.6); sun.position.set(3, 6, 4); return [new THREE.HemisphereLight(0xffffff, 0x557799, 2), sun]; };
-scene.add(...lights());
+const [hemi, sun] = lights() as [THREE.HemisphereLight, THREE.DirectionalLight];
+scene.add(hemi, sun);
 const camera = new THREE.PerspectiveCamera(50, 1, 1, 500);
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -29,6 +31,8 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, dela
   g.gain.setValueAtTime(vol, t + dur * .75); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
 }
+const audio = () => { ac ??= new AudioContext(); void ac.resume(); return ac; };
+const weather = new Weather(scene, camera, hemi, sun, sea.material as THREE.MeshLambertMaterial, TV, audio);
 document.addEventListener('visibilitychange', () => {
   if (ac) void (document.hidden ? ac.suspend() : ac.resume());
   if (document.hidden) music.pause(); else if (playing) void music.play();
@@ -103,7 +107,7 @@ function start(i: number) {
   });
   wake.forEach(w => { w.life = 0; w.mesh.visible = false; world.add(w.mesh); });
   updateChunks(me.x, me.z); playing = true;
-  void music.play();
+  void music.play(); weather.reset(); $('weather').textContent = weather.icon(); $('weather').classList.add('auto');
   $('pick').hidden = $('box').hidden = true; $('hud').hidden = false; $('go').textContent = '▶️';
   camera.position.set(me.x - Math.cos(me.a) * 22, 17, me.z - Math.sin(me.a) * 22);
 }
@@ -156,8 +160,11 @@ for (const [id, dir] of [['left', -1], ['right', 1]] as const) {
 $('go').addEventListener('pointerdown', () => { if (load) return; me.going = !me.going; $('go').textContent = me.going ? '⏹️' : '▶️'; });
 $('horn').addEventListener('pointerdown', () => { tone(spec.horn, 1.1, 'sawtooth', .12); tone(spec.horn * 1.26, 1.1, 'sawtooth', .08); });
 $('cargo').addEventListener('pointerdown', startCargo);
+// auto -> sun -> rain -> storm -> auto; the corner mark shows automatic
+const cycleWeather = () => { $('weather').classList.toggle('auto', weather.cycle() === 'auto'); $('weather').textContent = weather.icon(); };
+$('weather').addEventListener('pointerdown', cycleWeather);
 let homeTimer = 0;
-function toPick() { playing = false; music.pause(); held.clear(); $('hud').hidden = true; $('pick').hidden = $('box').hidden = false; }
+function toPick() { playing = false; music.pause(); weather.silence(); held.clear(); $('hud').hidden = true; $('pick').hidden = $('box').hidden = false; }
 $('home').addEventListener('pointerdown', () => { homeTimer = window.setTimeout(toPick, 900); $('home').classList.add('on'); });
 for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('home').addEventListener(n, () => { clearTimeout(homeTimer); $('home').classList.remove('on'); });
 $('box').addEventListener('click', () => { location.href = '../index.html'; });
@@ -166,6 +173,11 @@ addEventListener('contextmenu', e => e.preventDefault());
 // ---- remote (TV): arrows steer or move a ring between cards, OK picks, holding Back/Escape leaves ----
 const goBtn = () => $('go').dispatchEvent(new PointerEvent('pointerdown'));
 const hornBtn = () => $('horn').dispatchEvent(new PointerEvent('pointerdown'));
+// phone: arrow buttons scroll the ship row (hidden on TV, where the remote does it)
+for (const [id, dir] of [['pl', -1], ['pr', 1]] as const) {
+  if (TV) $(id).hidden = true;
+  $(id).addEventListener('click', () => { const row = $('pick'); row.scrollLeft += dir * row.clientWidth * .6; });
+}
 // focus a card and scroll it to the middle of the row (old TV WebViews don't always scroll on focus)
 function focusCard(b: HTMLElement | null | undefined) {
   if (!b) return;
@@ -186,24 +198,30 @@ function moveFocus(dx: number, dy: number) {
   }
   focusCard(best);
 }
+// A held remote key must act once. Some TV WebViews don't flag repeats, so remember which keys are already down.
+const down = new Set<string>();
+addEventListener('blur', () => down.clear()); document.addEventListener('visibilitychange', () => down.clear());
 addEventListener('keydown', e => {
+  const rep = e.repeat || down.has(e.key); down.add(e.key);
   if (e.key === 'Escape') { // hold to leave: back to the ships, or to the toy box from the ship picker
-    if (e.repeat) return;
+    if (rep) return;
     if (playing) $('home').dispatchEvent(new PointerEvent('pointerdown'));
     else { $('box').classList.add('on'); homeTimer = window.setTimeout(() => { location.href = '../index.html'; }, 900); }
     return;
   }
+  if (e.key === 'w' && playing) { if (!rep) cycleWeather(); return; } // the Android shell sends 'w' for a few spare remote keys
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (!d && e.key !== 'Enter' && e.key !== ' ') return;
   if (!playing) { if (d) { e.preventDefault(); moveFocus(d[0], d[1]); } else if (!document.activeElement || document.activeElement === document.body) { e.preventDefault(); moveFocus(1, 0); } return; }
   e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur();
   if (e.key === 'ArrowLeft') held.set(-10, -1); else if (e.key === 'ArrowRight') held.set(-11, 1);
-  else if (e.repeat) return;
+  else if (rep) return;
   else if (d && d[1] < 0) goBtn(); // up: go/stop
   else if (d) { if (!$('cargo').hidden) startCargo(); } // down: load/unload
   else hornBtn(); // OK: horn
 });
 addEventListener('keyup', e => {
+  down.delete(e.key);
   if (e.key === 'ArrowLeft') held.delete(-10); if (e.key === 'ArrowRight') held.delete(-11);
   if (e.key === 'Escape') { $('home').dispatchEvent(new PointerEvent('pointerup')); clearTimeout(homeTimer); $('box').classList.remove('on'); }
 });
@@ -223,7 +241,7 @@ function update(dt: number) {
     if (d < min && d > 0) { me.x = i.x + dx / d * min; me.z = i.z + dz / d * min; }
   }
   updateChunks(me.x, me.z);
-  const bob = (p: THREE.Object3D, a: number, phase: number) => { p.position.y = Math.sin(time * 2 + phase) * .12; p.rotation.set(Math.sin(time * 1.6 + phase) * .03, -a, Math.sin(time * 1.2 + phase) * .02, 'YXZ'); };
+  const bob = (p: THREE.Object3D, a: number, phase: number) => { const w = weather.waves; p.position.y = Math.sin(time * 2 + phase) * .12 * w; p.rotation.set(Math.sin(time * 1.6 + phase) * .03 * w, -a, Math.sin(time * 1.2 + phase) * .02 * w, 'YXZ'); };
   ship.group.position.set(me.x, 0, me.z); bob(ship.group, me.a, 0); ship.group.updateMatrixWorld();
   others.forEach((o, n) => {
     const p = o.group.position;
@@ -243,6 +261,8 @@ function update(dt: number) {
   const want = new THREE.Vector3(me.x - Math.cos(me.a) * 22, 17, me.z - Math.sin(me.a) * 22);
   camera.position.lerp(want, Math.min(1, dt * 3));
   camera.lookAt(me.x + Math.cos(me.a) * 7, 1, me.z + Math.sin(me.a) * 7);
+  weather.update(dt);
+  const wi = weather.icon(); if ($('weather').textContent !== wi) $('weather').textContent = wi;
 
   const here = portHere();
   if (served && here !== served) served = null;

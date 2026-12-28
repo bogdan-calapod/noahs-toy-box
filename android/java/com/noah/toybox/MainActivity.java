@@ -46,15 +46,22 @@ public class MainActivity extends Activity {
     }
 
     // Back is handed to the page as an Escape key. The games leave only after a one-second hold.
-    private void sendEscape(String type) {
-        web.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('" + type + "',{key:'Escape'}))", null);
+    private void sendKey(String type, String key) {
+        web.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('" + type + "',{key:'" + key + "'}))", null);
+    }
+    // Spare remote keys change the weather in Ship Ahoy (the page sees them as the letter w).
+    private static boolean isWeatherKey(int c) {
+        return c == KeyEvent.KEYCODE_MENU || c == KeyEvent.KEYCODE_CHANNEL_UP || c == KeyEvent.KEYCODE_CHANNEL_DOWN
+            || c == KeyEvent.KEYCODE_PROG_RED || c == KeyEvent.KEYCODE_INFO || c == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
     }
     @Override public boolean onKeyDown(int code, KeyEvent e) {
-        if (code == KeyEvent.KEYCODE_BACK) { if (e.getRepeatCount() == 0) sendEscape("keydown"); return true; }
+        if (code == KeyEvent.KEYCODE_BACK) { if (e.getRepeatCount() == 0) sendKey("keydown", "Escape"); return true; }
+        if (isWeatherKey(code)) { if (e.getRepeatCount() == 0) sendKey("keydown", "w"); return true; }
         return super.onKeyDown(code, e);
     }
     @Override public boolean onKeyUp(int code, KeyEvent e) {
-        if (code == KeyEvent.KEYCODE_BACK) { sendEscape("keyup"); return true; }
+        if (code == KeyEvent.KEYCODE_BACK) { sendKey("keyup", "Escape"); return true; }
+        if (isWeatherKey(code)) { sendKey("keyup", "w"); return true; }
         return super.onKeyUp(code, e);
     }
 

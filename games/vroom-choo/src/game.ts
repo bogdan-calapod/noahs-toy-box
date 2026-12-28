@@ -498,23 +498,28 @@ cv.addEventListener('pointerdown', e => {
 });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { held.delete((e as PointerEvent).pointerId); if ((e as PointerEvent).pointerId === homePointer) homeHeld = 0; });
 const DIRS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// A held remote key must act once. Some TV WebViews don't flag repeats, so remember which keys are already down.
+const down = new Set<string>();
+addEventListener('blur', () => down.clear()); document.addEventListener('visibilitychange', () => down.clear());
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!e.repeat) escHeld = homeHeld = performance.now(); return; }
+  const rep = e.repeat || down.has(e.key); down.add(e.key);
+  if (e.key === 'Escape') { if (!rep) escHeld = homeHeld = performance.now(); return; }
   const d = DIRS[e.key]; if (!d && e.key !== 'Enter' && e.key !== ' ') return;
   e.preventDefault(); kbd = true;
   if (mode !== 'play') {
-    if (d) moveFocus(d[0], d[1]); else if (!e.repeat) { focused()?.tap(); focus = null; dtLast = 0; draw(); }
+    if (d) moveFocus(d[0], d[1]); else if (!rep) { focused()?.tap(); focus = null; dtLast = 0; draw(); }
     return;
   }
   const car = veh.kind === 'car';
-  if (e.key === 'ArrowLeft') { if (car) held.set(-10, -1); else if (!e.repeat && R.alt) flipSwitch(); }
-  else if (e.key === 'ArrowRight') { if (car) held.set(-11, 1); else if (!e.repeat) turbo = !turbo; }
-  else if (e.repeat) return;
+  if (e.key === 'ArrowLeft') { if (car) held.set(-10, -1); else if (!rep && R.alt) flipSwitch(); }
+  else if (e.key === 'ArrowRight') { if (car) held.set(-11, 1); else if (!rep) turbo = !turbo; }
+  else if (rep) return;
   else if (d && d[1] < 0) goStop(); // up: go/stop
   else if (d) { if (car) turbo = !turbo; else doDoors(); } // down: doors (trains) or turbo (cars)
   else horn(veh.kind); // OK: horn
 });
 addEventListener('keyup', e => {
+  down.delete(e.key);
   if (e.key === 'ArrowLeft') held.delete(-10); if (e.key === 'ArrowRight') held.delete(-11);
   if (e.key === 'Escape') escHeld = homeHeld = 0;
 });
