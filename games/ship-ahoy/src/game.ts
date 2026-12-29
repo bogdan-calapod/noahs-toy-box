@@ -59,7 +59,7 @@ music.loop = true; music.volume = .3;
 // ---- world ----
 const world = new THREE.Group(); scene.add(world);
 let ports: Port[] = [], seed = 1;
-let lamps: THREE.Object3D[] = [], lampK = -1; // headlights: on in storms
+let lamps: THREE.Object3D[] = [], lampK = -1, lampsOn: boolean | null = null; // headlights: on in storms unless the phone's button says otherwise
 const chunks = new Map<string, { group: THREE.Group; islands: Island[] }>();
 const CHUNK = 110;
 
@@ -129,7 +129,7 @@ function place(o: { group: THREE.Group; a: number }, initial: boolean) {
 function start(i: number) {
   audio(); // the press that starts a game is allowed to start the sound
   spec = SHIPS[i]; curShip = i; sunk = 0; smoke.clear(); newWorld();
-  lamps = []; lampK = -1;
+  lamps = []; lampK = -1; lampsOn = null;
   ship = makeShip(spec.kind); myR = radius(ship.group); addHeadlight(ship.group, lamps); world.add(ship.group);
   const p = ports[0];
   Object.assign(me, { x: p.dock.x, z: p.dock.z, a: p.heading, v: 0, going: false });
@@ -197,6 +197,8 @@ $('cargo').addEventListener('pointerdown', startCargo);
 // auto -> sun -> rain -> storm -> auto; the corner mark shows automatic
 const cycleWeather = () => { $('weather').classList.toggle('auto', weather.cycle() === 'auto'); $('weather').textContent = weather.icon(); };
 $('weather').addEventListener('pointerdown', cycleWeather);
+$('lamp').addEventListener('pointerdown', () => { lampsOn = lampK <= 0; }); // toggles whatever the lights are doing now
+if (TV) $('lamp').hidden = true; // phone only
 if (TV) $('weather').hidden = true; // on TV the weather just stays automatic
 let homeTimer = 0;
 function toPick() { playing = false; music.pause(); weather.silence(); held.clear(); $('hud').hidden = true; $('pick').hidden = $('box').hidden = false; }
@@ -324,7 +326,8 @@ function update(dt: number) {
   camera.position.lerp(want, Math.min(1, dt * 3));
   camera.lookAt(me.x + Math.cos(me.a) * 7, 1 + swell, me.z + Math.sin(me.a) * 7);
   weather.update(dt);
-  const lk = Math.round(Math.max(0, Math.min(1, (weather.level - 1) / .6)) * 20) / 20; // 0..1 in steps, so materials change rarely
+  const lk = lampsOn !== null ? +lampsOn : Math.round(Math.max(0, Math.min(1, (weather.level - 1) / .6)) * 20) / 20; // 0..1 in steps, so materials change rarely; the phone's button overrides the weather
+  $('lamp').classList.toggle('off', lk === 0);
   if (lk !== lampK) { lampK = lk; beamMat.opacity = .2 * lk; for (const l of lamps) l.visible = lk > 0; lampMat.color.setHex(0xfff6c8).multiplyScalar(.6 + .4 * lk); }
   const wi = weather.icon(); if ($('weather').textContent !== wi) $('weather').textContent = wi;
 

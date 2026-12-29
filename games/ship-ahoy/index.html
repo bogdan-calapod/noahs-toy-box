@@ -12,6 +12,8 @@ button.on{background:#ffc400}
 .a{position:fixed;width:19vh;height:19vh}
 #box,#home{left:3vw;top:3vh;width:15vh;height:15vh;font-size:8vh}
 #weather{right:3vw;top:3vh;width:15vh;height:15vh;font-size:8vh}
+#lamp{right:calc(3vw + 18vh);top:3vh;width:15vh;height:15vh;font-size:8vh}
+#lamp.off{opacity:.45}
 #weather.auto::after{content:'↻';position:absolute;right:1.2vh;bottom:.2vh;font-size:5vh;line-height:1;color:#1677e6}
 #left{left:3vw;bottom:4vh}#right{left:calc(3vw + 23vh);bottom:4vh}
 #go{right:3vw;bottom:4vh}#horn{right:3vw;bottom:28vh}
@@ -38,7 +40,7 @@ button.on{background:#ffc400}
 <button class="a" id="home" aria-label="Back to ships">🏠</button>
 <div id="arrow"><i>▲</i></div>
 <button class="a" id="left" aria-label="Left">⬅️</button><button class="a" id="right" aria-label="Right">➡️</button>
-<button class="a" id="weather" aria-label="Weather">☀️</button>
+<button class="a" id="weather" aria-label="Weather">☀️</button><button class="a" id="lamp" aria-label="Headlights">💡</button>
 <button class="a" id="horn" aria-label="Horn">📯</button><button class="a" id="go" aria-label="Go or stop">▶️</button>
 <button id="cargo" class="a" hidden></button>
 </div>
