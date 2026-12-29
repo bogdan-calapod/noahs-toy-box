@@ -115,10 +115,20 @@ let curShip = 0, sunk = 0, puffT = 0, myR = 3;
 // every game starts on the home island: drive the car and trailer along the road to the ramp, launch the boat, then sail
 let mode: 'drive' | 'sail' = 'sail', home: Home;
 let carObj: ReturnType<typeof buildCar>, trailerObj: ReturnType<typeof buildTrailer>, boatLen = 8, boatLift = 0;
-const hitchAt = { x: 0, z: 0 }, CAR = { speed: 11, turn: 1.6 };
+const hitchAt = { x: 0, z: 0 }, CAR = { speed: 11, turn: 1.6 }, parked = { x: 0, z: 0, a: 0 }; // parked: where the car waits while the boat is out
+const nearRamp = () => { const L = home.launch(boatLen); return Math.hypot(me.x - L.x, me.z - L.z) < 14 + boatLen * .5; };
+/** Back on the trailer: the boat (with any cargo) vanishes from the water and sits on the trailer again, and you drive the car. */
+function retrieve() {
+  if (mode !== 'sail' || sunk || load || !nearRamp()) return;
+  for (let i = 0; i < 18; i++) smoke.emit(new THREE.Vector3(me.x + (Math.random() - .5) * boatLen, .2, me.z + (Math.random() - .5) * boatLen), { color: 0xffffff, size: .9, rise: 4, life: 1.4, grow: 1.2, alpha: .75, wind: [0, 0] });
+  world.remove(ship.group); trailerObj.group.add(ship.group);
+  ship.group.position.set(trailerObj.boatX, trailerObj.top + boatLift, 0); ship.group.rotation.set(0, 0, 0);
+  Object.assign(me, parked, { v: 0, going: false }); mode = 'drive'; $('go').textContent = '▶️'; $('cargo').hidden = true;
+  tone(180, .25, 'sine', .12); tone(260, .5, 'sine', .1, .1);
+}
 function launch() {
   if (mode !== 'drive' || sunk) return;
-  const L = home.launch(boatLen);
+  const L = home.launch(boatLen); Object.assign(parked, { x: me.x, z: me.z, a: me.a });
   trailerObj.group.remove(ship.group); world.add(ship.group); // the boat leaves the trailer, which stays parked on the ramp
   Object.assign(me, { x: L.x, z: L.z, a: L.a, v: 0, going: false }); mode = 'sail'; $('go').textContent = '▶️'; $('cargo').hidden = true;
   for (let i = 0; i < 18; i++) smoke.emit(new THREE.Vector3(L.x + (Math.random() - .5) * boatLen, .2, L.z + (Math.random() - .5) * boatLen), { color: 0xffffff, size: .9, rise: 4, life: 1.4, grow: 1.2, alpha: .75, wind: [0, 0] });
@@ -183,6 +193,7 @@ let wakeNext = 0, wakeT = 0;
 const portHere = () => ports.find(p => Math.hypot(p.dock.x - me.x, p.dock.z - me.z) < 9) ?? null;
 function startCargo() {
   if (mode === 'drive') { launch(); return; }
+  if (nearRamp()) { retrieve(); return; }
   const port = portHere(); if (!port || load || sunk) return;
   const unload = cargo.length > 0;
   me.going = false; me.v = 0; $('go').textContent = '▶️';
@@ -373,7 +384,8 @@ function update(dt: number) {
   const here = driving ? null : portHere(), atRamp = driving && home.atRamp(me.x, me.z);
   if (served && here !== served) served = null;
   const can = !!here && here !== served && !load;
-  $('cargo').hidden = !can && !atRamp; if (atRamp) $('cargo').textContent = '🚤⬇️'; else if (can) $('cargo').textContent = TV || cargo.length ? '📦⬇️' : '📦⬆️'; // on TV always a down arrow, like the remote's down key
+  const ramp = !driving && !sunk && !load && nearRamp();
+  $('cargo').hidden = !can && !atRamp && !ramp; if (atRamp) $('cargo').textContent = '🚤⬇️'; else if (ramp) $('cargo').textContent = TV ? '🚤⬇️' : '🚤⬆️'; else if (can) $('cargo').textContent = TV || cargo.length ? '📦⬇️' : '📦⬆️'; // on TV always a down arrow, like the remote's down key
   const to = ports[dest], tx = driving ? home.ramp.x : to.dock.x, tz = driving ? home.ramp.z : to.dock.z; // by car the arrow points to the ramp
   $('arrow').style.background = driving ? '#ffc400' : '#' + to.color.toString(16).padStart(6, '0');
   $('arrow').style.transform = `rotate(${turnTo(me.a, Math.atan2(tz - me.z, tx - me.x))}rad)`;
