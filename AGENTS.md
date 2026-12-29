@@ -110,3 +110,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-29 Ship Ahoy storm waves cut back from 30 to 20 units (30 was too big). tsc only; not seen on screen.
 - 2026-12-29 Ship Ahoy: funnel smoke on liners and a sink-and-restart when the player hits a boat. tsc only; funnel positions and hit sizes are guesses, not seen on screen.
 - 2026-12-29 Ship Ahoy: rowers and rowing oars on the two paddle boats. tsc only; not seen on screen. The owner confirmed the sink-and-restart stays as is.
+- 2026-12-29 Ship Ahoy funnel smoke made more see-through (opacity .28 going, .18 idle).

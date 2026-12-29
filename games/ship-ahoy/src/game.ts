@@ -111,7 +111,7 @@ const funnel = new THREE.Vector3();
 function emitFunnels(g: THREE.Object3D, scale: number, busy: boolean) {
   for (const z of FUNNELS) {
     funnel.set(z * scale, 7.4 * scale, 0); g.localToWorld(funnel);
-    smoke.emit(funnel, { size: scale * 1.3, rise: busy ? 3.2 : 2, life: busy ? 2.8 : 2.2, grow: 2.6, alpha: busy ? .6 : .4, color: busy ? 0x8c8c8c : 0xdcdcdc });
+    smoke.emit(funnel, { size: scale * 1.3, rise: busy ? 3.2 : 2, life: busy ? 2.8 : 2.2, grow: 2.6, alpha: busy ? .28 : .18, color: busy ? 0x8c8c8c : 0xdcdcdc });
   }
 }
 const radius = (g: THREE.Object3D) => Math.max(1, new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).x * .35);
