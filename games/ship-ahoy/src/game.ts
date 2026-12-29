@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SHIPS, TRAFFIC, loaded, model, makeShip, makeCargo } from './ships';
 import { Island, Port, makeIsland, makePort, buoys, seaTexture, rng } from './world';
 import { Weather } from './weather';
+import { Smoke } from './smoke';
 import { Waves, addHeadlight, lampMat, beamMat, foamTexture } from './waves';
 
 const TV = localStorage.tv === '1'; // set by the launcher on Android TV
@@ -98,9 +99,26 @@ const islandsNear = () => [...ports, ...[...chunks.values()].flatMap(c => c.isla
 // ---- ships ----
 let spec = SHIPS[0], ship: ReturnType<typeof makeShip>; // built once a ship is picked, after the models load
 const me = { x: 0, z: 0, a: 0, v: 0, going: false };
-let cargo: THREE.Group[] = [], others: { group: THREE.Group; a: number; v: number }[] = [];
+let cargo: THREE.Group[] = [], others: { group: THREE.Group; a: number; v: number; r: number; liner: number }[] = [];
 let load: { t: number; unload: boolean; port: Port; crates: THREE.Group[] } | null = null;
 let served: Port | null = null, playing = false, dest = 0, time = 0;
+// funnel smoke on the big liners, and a sinking if the player rams another boat
+const smoke = new Smoke(scene, TV ? 40 : 90);
+const FUNNELS = [-3.5, 3]; // along the ocean liner model, in model units; the stacks rise to about 7.4
+const LINER_SCALE = { liner: .45, cruise: .7 } as const;
+let curShip = 0, sunk = 0, puffT = 0, myR = 3;
+const funnel = new THREE.Vector3();
+function emitFunnels(g: THREE.Object3D, scale: number, busy: boolean) {
+  for (const z of FUNNELS) {
+    funnel.set(z * scale, 7.4 * scale, 0); g.localToWorld(funnel);
+    smoke.emit(funnel, { size: scale * 1.3, rise: busy ? 3.2 : 2, life: busy ? 2.8 : 2.2, grow: 2.6, alpha: busy ? .6 : .4, color: busy ? 0x8c8c8c : 0xdcdcdc });
+  }
+}
+const radius = (g: THREE.Object3D) => Math.max(1, new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).x * .35);
+function sink() {
+  sunk = .001; me.going = false; held.clear(); load = null; $('cargo').hidden = true;
+  tone(190, .9, 'sine', .16); tone(120, 1.4, 'sine', .16, .35); tone(70, 1.6, 'triangle', .14, .8);
+}
 
 function place(o: { group: THREE.Group; a: number }, initial: boolean) {
   const a = Math.random() * Math.PI * 2, d = initial ? 30 + Math.random() * 100 : 140;
@@ -110,15 +128,15 @@ function place(o: { group: THREE.Group; a: number }, initial: boolean) {
 
 function start(i: number) {
   audio(); // the press that starts a game is allowed to start the sound
-  spec = SHIPS[i]; newWorld();
+  spec = SHIPS[i]; curShip = i; sunk = 0; smoke.clear(); newWorld();
   lamps = []; lampK = -1;
-  ship = makeShip(spec.kind); addHeadlight(ship.group, lamps); world.add(ship.group);
+  ship = makeShip(spec.kind); myR = radius(ship.group); addHeadlight(ship.group, lamps); world.add(ship.group);
   const p = ports[0];
   Object.assign(me, { x: p.dock.x, z: p.dock.z, a: p.heading, v: 0, going: false });
   cargo = []; load = null; served = null; dest = 0;
   others = Array.from({ length: 10 }, (_, n) => {
     const [name, scale] = TRAFFIC[(n + seed) % TRAFFIC.length];
-    const o = { group: model(name, scale), a: 0, v: 3 + Math.random() * 3 };
+    const g = model(name, scale), o = { group: g, a: 0, v: 3 + Math.random() * 3, r: radius(g), liner: name === 'ship-ocean-liner' ? scale : 0 };
     addHeadlight(o.group, lamps); place(o, true); world.add(o.group); return o;
   });
   wake.forEach(w => { w.life = 0; w.mesh.visible = false; world.add(w.mesh); });
@@ -137,7 +155,7 @@ let wakeNext = 0, wakeT = 0;
 // ---- cargo ----
 const portHere = () => ports.find(p => Math.hypot(p.dock.x - me.x, p.dock.z - me.z) < 9) ?? null;
 function startCargo() {
-  const port = portHere(); if (!port || load) return;
+  const port = portHere(); if (!port || load || sunk) return;
   const unload = cargo.length > 0;
   me.going = false; me.v = 0; $('go').textContent = '▶️';
   const crates = unload ? cargo : ship.deck.map((_, i) => { const c = makeCargo(spec.kind, i); c.visible = false; world.add(c); return c; });
@@ -173,7 +191,7 @@ for (const [id, dir] of [['left', -1], ['right', 1]] as const) {
   b.addEventListener('pointerdown', e => { held.set(e.pointerId, dir); b.classList.add('on'); });
   for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, e => { held.delete((e as PointerEvent).pointerId); b.classList.remove('on'); });
 }
-$('go').addEventListener('pointerdown', () => { if (load) return; me.going = !me.going; $('go').textContent = me.going ? '⏹️' : '▶️'; });
+$('go').addEventListener('pointerdown', () => { if (load || sunk) return; me.going = !me.going; $('go').textContent = me.going ? '⏹️' : '▶️'; });
 $('horn').addEventListener('pointerdown', () => { tone(spec.horn, 1.1, 'sawtooth', .12); tone(spec.horn * 1.26, 1.1, 'sawtooth', .08); });
 $('cargo').addEventListener('pointerdown', startCargo);
 // auto -> sun -> rain -> storm -> auto; the corner mark shows automatic
@@ -250,7 +268,7 @@ function update(dt: number) {
   waves.step(dt, weather.level); waves.land = islandsNear();
   if (load) updateCargo(dt);
   me.v += ((me.going ? spec.speed : 0) - me.v) * Math.min(1, dt * 1.5);
-  const steer = load ? 0 : Math.sign([...held.values()].reduce((a: number, b) => a + b, 0));
+  const steer = load || sunk ? 0 : Math.sign([...held.values()].reduce((a: number, b) => a + b, 0));
   me.a += steer * spec.turn * dt * (.5 + .5 * me.v / spec.speed); // can still turn on the spot
   me.x += Math.cos(me.a) * me.v * dt; me.z += Math.sin(me.a) * me.v * dt;
   // bumping into land just slides you off it
@@ -267,13 +285,28 @@ function update(dt: number) {
     p.position.y = Math.sin(time * 2 + phase) * .12 + h * .95 + Math.sin(time * 1.7 + phase * 2) * .12 * amp;
     p.rotation.set(Math.sin(time * 1.6 + phase) * .03 - roll * .7 + Math.sin(time * 1.15 + phase * 1.7) * .14 * amp, -a, Math.sin(time * 1.2 + phase) * .02 + pitch * .8 + Math.sin(time * .9 + phase) * .05 * amp, 'YXZ');
   };
-  ship.group.position.set(me.x, 0, me.z); bob(ship.group, me.a, 0); ship.group.updateMatrixWorld();
+  ship.group.position.set(me.x, 0, me.z); bob(ship.group, me.a, 0);
+  if (sunk > 0) { // stern first, then under the waves; a moment later the game starts over
+    sunk += dt; me.v *= Math.max(0, 1 - dt * 2);
+    ship.group.position.y -= sunk * sunk * 2.4; ship.group.rotation.z += Math.min(sunk * .5, 1.1); ship.group.rotation.x += Math.sin(sunk * 4) * .1;
+    if (Math.random() < dt * 30 && sunk < 2.4) smoke.emit(new THREE.Vector3(me.x + (Math.random() - .5) * myR * 2, .3, me.z + (Math.random() - .5) * myR), { color: 0xffffff, size: .7, rise: 1.4, life: 1.6, grow: 1.6, alpha: .7, wind: [0, 0] });
+    if (sunk > 3.4) { start(curShip); return; }
+  }
+  ship.group.updateMatrixWorld();
   others.forEach((o, n) => {
     const p = o.group.position;
     for (const i of islandsNear()) if (Math.hypot(p.x - i.x, p.z - i.z) < i.r + 14) { o.a += turnTo(o.a, Math.atan2(p.z - i.z, p.x - i.x)) * dt * 2; break; }
     p.x += Math.cos(o.a) * o.v * dt; p.z += Math.sin(o.a) * o.v * dt; bob(o.group, o.a, n + 1);
     if (Math.hypot(p.x - me.x, p.z - me.z) > 170) place(o, false);
+    if (!sunk && Math.hypot(p.x - me.x, p.z - me.z) < (o.r + myR) * .8) sink(); // ramming another boat
   });
+  puffT -= dt;
+  if (puffT <= 0) {
+    puffT = TV ? .32 : .16;
+    if (!sunk && (spec.kind === 'liner' || spec.kind === 'cruise')) emitFunnels(ship.group, LINER_SCALE[spec.kind], me.going);
+    for (const o of others) if (o.liner && Math.hypot(o.group.position.x - me.x, o.group.position.z - me.z) < 90) { o.group.updateMatrixWorld(); emitFunnels(o.group, o.liner, true); }
+  }
+  smoke.update(dt);
   wakeT -= dt;
   if (wakeT <= 0 && me.v > 2) {
     const w = wake[wakeNext++ % wake.length]; wakeT = .1; w.life = 1; w.mesh.visible = true;
