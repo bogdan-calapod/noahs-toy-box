@@ -18,10 +18,10 @@ function blob(to: THREE.Object3D, r: number, h: number, color: number, y: number
   g.computeVertexNormals(); add(to, g, color, 0, y, 0);
 }
 
-const PALMS = ['pirate/palm-bend', 'pirate/palm-detailed-straight', 'pirate/palm-detailed-bend'] as const;
-const ROCKS = ['pirate/rocks-a', 'pirate/rocks-b', 'pirate/rocks-sand-a', 'pirate/rocks-sand-b'] as const;
-const pick = <T>(list: readonly T[], rand: () => number) => list[Math.floor(rand() * list.length)];
-function put(to: THREE.Object3D, name: Model, scale: number, x: number, y: number, z: number, turn = 0) {
+export const PALMS = ['pirate/palm-bend', 'pirate/palm-detailed-straight', 'pirate/palm-detailed-bend'] as const;
+export const ROCKS = ['pirate/rocks-a', 'pirate/rocks-b', 'pirate/rocks-sand-a', 'pirate/rocks-sand-b'] as const;
+export const pick = <T>(list: readonly T[], rand: () => number) => list[Math.floor(rand() * list.length)];
+export function put(to: THREE.Object3D, name: Model, scale: number, x: number, y: number, z: number, turn = 0) {
   const m = model(name, scale); m.position.set(x, y, z); m.rotation.y = turn; to.add(m); return m;
 }
 
