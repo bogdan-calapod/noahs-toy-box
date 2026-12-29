@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SHIPS, TRAFFIC, loaded, model, makeShip, makeCargo } from './ships';
+import { SHIPS, TRAFFIC, loaded, model, makeShip, makeCargo, rowAnim } from './ships';
 import { Island, Port, makeIsland, makePort, buoys, seaTexture, rng } from './world';
 import { Weather } from './weather';
 import { Smoke } from './smoke';
@@ -292,11 +292,11 @@ function update(dt: number) {
     if (Math.random() < dt * 30 && sunk < 2.4) smoke.emit(new THREE.Vector3(me.x + (Math.random() - .5) * myR * 2, .3, me.z + (Math.random() - .5) * myR), { color: 0xffffff, size: .7, rise: 1.4, life: 1.6, grow: 1.6, alpha: .7, wind: [0, 0] });
     if (sunk > 3.4) { start(curShip); return; }
   }
-  ship.group.updateMatrixWorld();
+  rowAnim(ship.group, dt, me.v); ship.group.updateMatrixWorld();
   others.forEach((o, n) => {
     const p = o.group.position;
     for (const i of islandsNear()) if (Math.hypot(p.x - i.x, p.z - i.z) < i.r + 14) { o.a += turnTo(o.a, Math.atan2(p.z - i.z, p.x - i.x)) * dt * 2; break; }
-    p.x += Math.cos(o.a) * o.v * dt; p.z += Math.sin(o.a) * o.v * dt; bob(o.group, o.a, n + 1);
+    p.x += Math.cos(o.a) * o.v * dt; p.z += Math.sin(o.a) * o.v * dt; bob(o.group, o.a, n + 1); rowAnim(o.group, dt, o.v);
     if (Math.hypot(p.x - me.x, p.z - me.z) > 170) place(o, false);
     if (!sunk && Math.hypot(p.x - me.x, p.z - me.z) < (o.r + myR) * .8) sink(); // ramming another boat
   });

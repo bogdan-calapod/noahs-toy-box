@@ -69,7 +69,39 @@ export const loaded = (async () => {
 /** A copy of a model, bow along +x. */
 export function model(n: Model, scale = 1) {
   const g = new THREE.Group(), m = models.get(n)!.clone();
-  m.rotation.y = Math.PI / 2; m.scale.setScalar(scale); g.add(m); return g;
+  m.rotation.y = Math.PI / 2; m.scale.setScalar(scale); g.add(m);
+  const style = ROWERS[n]; if (style) addRower(g, m, scale, style);
+  return g;
+}
+
+/** The two boats with paddles get a rower and oars of our own: the model's oars are one rigid bar, which can't row. */
+const ROWERS: Partial<Record<Model, { shirt: number; band: number | null }>> = { 'boat-row-large': { shirt: 0x2f6fb0, band: null }, 'pirate/boat-row-small': { shirt: 0x8a2a2a, band: 0xc22222 } };
+function addRower(g: THREE.Group, m: THREE.Object3D, s: number, style: { shirt: number; band: number | null }) {
+  const pad = m.getObjectByName('paddles'); if (!pad) return;
+  pad.visible = false;
+  const sx = pad.position.z * s; // the model's z is the boat's length, which is x here
+  const seat = new THREE.Group(); seat.position.set(sx, .3 * s, 0); g.add(seat);
+  const torso = new THREE.Group(); seat.add(torso); // leans from the hips, facing the stern (-x)
+  box(torso, .26 * s, .44 * s, .4 * s, style.shirt, 0, .22 * s, 0);
+  add(torso, new THREE.SphereGeometry(.14 * s, 10, 8), 0xf0c8a0, 0, .56 * s, 0);
+  if (style.band) cyl(torso, .15 * s, .06 * s, style.band, 0, .62 * s, 0);
+  else { cyl(torso, .21 * s, .03 * s, 0xd8b45a, 0, .64 * s, 0); cyl(torso, .12 * s, .1 * s, 0xd8b45a, 0, .69 * s, 0); } // straw hat
+  for (const z of [-.22, .22]) { box(torso, .3 * s, .07 * s, .07 * s, style.shirt, -.14 * s, .38 * s, z * s); add(torso, new THREE.SphereGeometry(.05 * s, 8, 6), 0xf0c8a0, -.3 * s, .38 * s, z * s); }
+  const oars = [1, -1].map(side => {
+    const p = new THREE.Group(); p.position.set(sx, .62 * s, side * .72 * s); g.add(p);
+    box(p, .05 * s, .05 * s, 1.12 * s, 0x8a5a2b, 0, 0, .1 * s * side);
+    box(p, .3 * s, .03 * s, .36 * s, 0xd9b36c, 0, 0, .5 * s * side);
+    return p;
+  });
+  g.userData.row = { torso, oars, phase: 0 };
+}
+/** Rows a boat made by model(): the faster it goes, the quicker the strokes; stopped, the oars rest. */
+export function rowAnim(g: THREE.Object3D, dt: number, v: number) {
+  const r = g.userData.row as { torso: THREE.Object3D; oars: THREE.Object3D[]; phase: number } | undefined; if (!r) return;
+  const k = Math.min(1, v / 1.2); r.phase += dt * (2.5 + v * .6) * k;
+  const s = Math.sin(r.phase), dip = Math.max(0, -Math.cos(r.phase)) * k; // blades are in the water on the pull
+  r.torso.rotation.z = .4 * s * k;
+  r.oars.forEach((o, i) => { const side = i ? -1 : 1; o.rotation.set(side * (.12 + .4 * dip), side * .5 * s * k, 0, 'YXZ'); });
 }
 /** Traffic: [model, scale]. */
 export const TRAFFIC: [Model, number][] = [['pirate/ship-medium', .7], ['ship-cargo-a', 1], ['pirate/ship-pirate-medium', .7], ['boat-tug-a', 1.6], ['pirate/ship-ghost', .7], ['boat-sail-a', 1.6], ['ship-ocean-liner', .7], ['pirate/boat-row-small', 1.3], ['pirate/ship-small', .7], ['boat-speed-a', 1.5], ['boat-house-a', 1.3], ['pirate/ship-pirate-large', .7], ['boat-tug-c', 1.6], ['boat-row-large', 1.3]];
