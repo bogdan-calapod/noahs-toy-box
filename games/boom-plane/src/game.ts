@@ -40,14 +40,17 @@ function boom(big: boolean) {
 }
 
 // ---- the town ----
-type Building = { x: number; w: number; floors: number; shown: number; color: string; roof: number; lit: boolean[]; dead: boolean };
+type Building = { x: number; w: number; floors: number; shown: number; color: string; roof: number; lit: boolean[]; rust: { f: number; u: number; v: number; s: number; c: number }[]; dead: boolean };
+const RUST = ['#7a4a22', '#8b5a2b', '#a0622d', '#5e3a1a', '#b5733a'];
 const COLORS = ['#e0604a', '#4f9bd9', '#f0b93a', '#8e6bd1', '#52b788', '#f08a5d', '#ef7aa1', '#6fb7c9'];
 let buildings: Building[] = [], stars = 0, rebuildT = 0, winT = 0;
+const maxFloors = () => Math.max(1, Math.floor((GROUND - bottomAt(Math.min(PASSES - 1, plane.pass + 1)) - 12) / FLOOR)); // a rebuilt town never blocks the plane's next pass
 function newTown(fresh = true) {
   buildings = []; let x = 40 + rnd(0, 30);
   while (x < W - 110) {
-    const w = rnd(100, 150), floors = 2 + Math.floor(Math.random() * 4);
-    buildings.push({ x, w, floors, shown: fresh ? 0 : floors, color: COLORS[Math.floor(Math.random() * COLORS.length)], roof: Math.floor(Math.random() * 3), lit: Array.from({ length: 40 }, () => Math.random() < .7), dead: false });
+    const w = rnd(100, 150), floors = Math.min(2 + Math.floor(Math.random() * 4), maxFloors());
+    buildings.push({ x, w, floors, shown: fresh ? 0 : floors, color: COLORS[Math.floor(Math.random() * COLORS.length)], roof: Math.floor(Math.random() * 3), lit: Array.from({ length: 40 }, () => Math.random() < .7), dead: false,
+      rust: Array.from({ length: floors * 16 }, (_, i) => ({ f: Math.floor(i / 16), u: Math.random(), v: Math.random(), s: 3 + Math.floor(Math.random() * 3) * 2, c: Math.floor(Math.random() * RUST.length) })) }); // brown speckles, so the walls look rusty
     x += w + rnd(60, 130);
   }
   towns++; winT = 0; if (fresh) rebuildT = 1.6;
@@ -55,15 +58,22 @@ function newTown(fresh = true) {
 const topY = (b: Building) => GROUND - b.shown * FLOOR, logTop = (b: Building) => GROUND - b.floors * FLOOR; // what you see, and where a bomb counts as hitting
 
 // ---- plane, bombs, effects ----
-const plane = { x: -150, y: 150, t: 0, cool: 0, base: 150, pass: 0, mode: 'fly' as 'fly' | 'land' | 'done', speed: 230, x0: 0, y0: 0, wait: 0 };
-const STEP = 62, PASSES = 8; // each time the plane comes round it flies lower; after the last pass it lands and the game ends
-const SKY = 150, LAND_Y = GROUND - 40;
+const plane = { x: -150, y: 150, t: 0, cool: 0, base: 150, pass: 0, mode: 'fly' as 'fly' | 'crash' | 'done', speed: 230, vy: 0, spin: 0, win: false, wait: 0 };
+const STEP = 48, PASSES = 8, SKY = 150; // each pass is 48 lower; get through all 8 without touching a building and you win
+const bottomAt = (pass: number) => SKY + pass * STEP + 36; // the lowest point of the plane (wheels) on a pass
+const topOf = (b: Building) => topY(b) - 12;             // a building's top, with its roof
+const tooTall = (b: Building, pass: number) => !b.dead && topOf(b) < bottomAt(pass);
 const bombs: { x: number; y: number; vx: number; vy: number; a: number }[] = [];
 type Fx = { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; color: string; kind: 'brick' | 'puff' | 'ring' | 'star' | 'smoke'; rot: number };
 const fx: Fx[] = [];
 let shake = 0, shownScore = -1;
 function dust(x: number, y: number, n: number, color = '#e9e2d3') { for (let i = 0; i < n; i++) fx.push({ x: x + rnd(-20, 20), y: y + rnd(-10, 10), vx: rnd(-60, 60), vy: rnd(-90, -10), life: rnd(.7, 1.3), max: 1.3, r: rnd(14, 28), color, kind: 'puff', rot: 0 }); }
 function bricks(x: number, y: number, w: number, color: string, n: number) { for (let i = 0; i < n; i++) fx.push({ x: x + rnd(-w / 2, w / 2), y, vx: rnd(-230, 230), vy: rnd(-420, -120), life: rnd(1, 1.6), max: 1.6, r: rnd(6, 13), color, kind: 'brick', rot: rnd(0, 6) }); }
+function crash(b: Building) {
+  plane.mode = 'crash'; plane.speed = 90; plane.vy = -120; boom(false); shake = 12; tone(300, .8, 'sawtooth', .1, 0, -220);
+  fx.push({ x: plane.x + 20, y: plane.y, vx: 0, vy: 0, life: .5, max: .5, r: 24, color: '#ffd23f', kind: 'ring', rot: 0 });
+  dust(plane.x, plane.y, 8, '#6b6b6b'); bricks(b.x + b.w / 2, topY(b), b.w, b.color, 8);
+}
 function drop() {
   if (plane.cool > 0 || plane.mode !== 'fly') return; plane.cool = .45;
   bombs.push({ x: plane.x + 10, y: plane.y + 30, vx: 190, vy: 40, a: 0 });
@@ -81,19 +91,25 @@ function hitBuilding(b: Building, x: number) {
 }
 
 function update(dt: number) {
-  plane.t += dt; plane.cool -= dt; plane.x += plane.speed * dt;
-  const wob = Math.sin(plane.t * 1.6) * 24 * (plane.mode === 'fly' ? 1 - plane.pass / (PASSES + 1) : 0);
+  plane.t += dt; plane.cool -= dt;
   if (plane.mode === 'fly') {
-    plane.base += (SKY + plane.pass * STEP - plane.base) * Math.min(1, dt * 1.5); plane.y = plane.base + wob;
+    plane.x += plane.speed * dt;
+    plane.base += (SKY + plane.pass * STEP - plane.base) * Math.min(1, dt * 1.5);
+    plane.y = plane.base + Math.sin(plane.t * 1.6) * 24 * (1 - plane.pass / PASSES);
     if (plane.x > W + 160) { // off the right edge, back in from the left, a little lower
-      plane.x = -160; plane.pass++; $('left').textContent = '✈️ ' + '●'.repeat(Math.max(0, PASSES - plane.pass)) + '○'.repeat(plane.pass);
-      if (plane.pass >= PASSES) { plane.mode = 'land'; plane.x0 = plane.x; plane.y0 = plane.y; }
+      plane.pass++;
+      if (plane.pass >= PASSES) { plane.mode = 'done'; plane.win = true; plane.wait = .4; tone(659, .2, 'triangle', .1); tone(784, .2, 'triangle', .1, .2); tone(988, .5, 'triangle', .1, .4); }
+      else { plane.x = -160; $('left').textContent = '✈️ ' + '●'.repeat(PASSES - plane.pass) + '○'.repeat(plane.pass); }
     }
-  } else if (plane.mode === 'land') { // glide down over the whole screen, touch down, roll to a stop
-    const k = Math.min(1, (plane.x - plane.x0) / (W * .6)), e = k * k * (3 - 2 * k);
-    plane.y = plane.y0 + (LAND_Y - plane.y0) * e;
-    if (k >= 1) { plane.y = LAND_Y; plane.speed = Math.max(0, plane.speed - 170 * dt); if (plane.speed <= 0) { plane.mode = 'done'; plane.wait = 1; dust(plane.x, GROUND, 6, '#d8d2c0'); tone(220, .3, 'triangle', .1); } }
-  } else if ((plane.wait -= dt) > 0 === false && $('end').hidden) showEnd();
+    for (const b of buildings) if (!b.dead && plane.x + 70 > b.x && plane.x - 60 < b.x + b.w && plane.y + 36 > topOf(b)) { crash(b); break; }
+  } else if (plane.mode === 'crash') { // nose down and into the ground
+    plane.vy += 700 * dt; plane.x += plane.speed * dt; plane.y += plane.vy * dt; plane.spin += dt * 3.5;
+    if (plane.y >= GROUND - 30) {
+      plane.mode = 'done'; plane.win = false; plane.wait = 1; boom(true); shake = 18; dust(plane.x, GROUND - 20, 14, '#8a8a8a');
+      fx.push({ x: plane.x, y: GROUND - 30, vx: 0, vy: 0, life: .7, max: .7, r: 30, color: '#ffd23f', kind: 'ring', rot: 0 });
+      bricks(plane.x, GROUND - 40, 60, '#d93a3a', 14);
+    }
+  } else if ((plane.wait -= dt) <= 0 && $('end').hidden) showEnd();
   if (plane.mode !== 'done' && Math.random() < dt * 14) fx.push({ x: plane.x - 70, y: plane.y + 8, vx: -20, vy: -8, life: 1, max: 1, r: 9, color: '#ffffff', kind: 'smoke', rot: 0 });
   for (let i = bombs.length - 1; i >= 0; i--) {
     const b = bombs[i], oy = b.y; b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a = Math.atan2(b.vy, b.vx);
@@ -123,6 +139,7 @@ function drawBuilding(b: Building) {
     const y = bottom - (f + 1) * FLOOR, part = Math.min(1, b.shown - f), h = FLOOR * part; if (h <= 0) continue;
     cx.fillStyle = b.color; cx.fillRect(b.x, bottom - f * FLOOR - h, b.w, h);
     cx.fillStyle = 'rgba(0,0,0,.13)'; cx.fillRect(b.x, bottom - f * FLOOR - 4, b.w, 4); // a line between floors
+    for (const r of b.rust) if (r.f === f && r.v * FLOOR < h - r.s) { cx.fillStyle = RUST[r.c]; cx.fillRect(Math.round(b.x + r.u * (b.w - r.s)), Math.round(bottom - f * FLOOR - h + r.v * FLOOR), r.s, r.s); }
     if (part < 1) continue;
     const cols = Math.max(2, Math.floor(b.w / 38)), gap = b.w / cols;
     for (let c = 0; c < cols; c++) { cx.fillStyle = b.lit[(f * 5 + c) % 40] ? '#fff3a6' : '#87a9bf'; cx.fillRect(b.x + c * gap + gap / 2 - 9, y + 11, 18, 22); }
@@ -137,7 +154,7 @@ function drawBuilding(b: Building) {
   if (n > 0) { cx.fillStyle = '#6b4a2b'; cx.fillRect(b.x + b.w / 2 - 12, GROUND - 34, 24, 34); } // door
 }
 function drawPlane() {
-  cx.save(); cx.translate(plane.x, plane.y); cx.rotate(plane.mode === 'fly' ? Math.sin(plane.t * 1.6 + 1.2) * .06 : plane.mode === 'land' && plane.y < LAND_Y - 3 ? .1 : 0);
+  cx.save(); cx.translate(plane.x, plane.y); cx.rotate(plane.mode === 'fly' ? Math.sin(plane.t * 1.6 + 1.2) * .06 : plane.mode === 'crash' ? .4 + plane.spin * .4 : 0);
   cx.fillStyle = '#d93a3a'; cx.beginPath(); cx.ellipse(0, 0, 72, 25, 0, 0, 7); cx.fill();                 // body
   cx.fillStyle = '#b52c2c'; cx.beginPath(); cx.moveTo(-58, -4); cx.lineTo(-92, -38); cx.lineTo(-74, -38); cx.lineTo(-40, -10); cx.fill(); // tail
   cx.fillStyle = '#f2f2f2'; cx.beginPath(); cx.ellipse(-12, 4, 28, 13, -.2, 0, 7); cx.fill();            // wing
@@ -157,9 +174,10 @@ function draw() {
   cx.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 5; i++) { const x = ((i * 330 + plane.t * 14 * (1 + i % 2)) % (W + 300)) - 150, y = 70 + (i * 97) % 220; cx.beginPath(); cx.ellipse(x, y, 70, 24, 0, 0, 7); cx.ellipse(x + 40, y - 14, 46, 26, 0, 0, 7); cx.ellipse(x - 40, y - 8, 40, 20, 0, 0, 7); cx.fill(); }
   cx.save(); if (shake > .3) cx.translate(rnd(-shake, shake), rnd(-shake, shake));
   cx.fillStyle = '#7cc86a'; cx.fillRect(-20, GROUND, W + 40, H - GROUND + 20); cx.fillStyle = '#5eac52'; cx.fillRect(-20, GROUND, W + 40, 10);
-  if (plane.mode === 'fly') drawPlane(); // low passes go behind the buildings; the landing is in front
+  if (plane.mode === 'fly') drawPlane(); // low passes go behind the buildings; a crash is in front
   for (const b of buildings) if (!b.dead) drawBuilding(b);
-  if (plane.mode !== 'fly') drawPlane();
+  if (plane.mode === 'crash') drawPlane();
+  for (const b of buildings) if (plane.mode === 'fly' && tooTall(b, plane.pass) && (plane.x < b.x + b.w + 260) && Math.sin(plane.t * 9) > -.3) { cx.font = '54px sans-serif'; cx.textAlign = 'center'; cx.fillText('⚠️', b.x + b.w / 2, topY(b) - 18 - (b.roof ? 34 : 0)); } // this one would be hit on this pass
   for (const f of fx) {
     const a = Math.max(0, f.life / f.max); cx.globalAlpha = f.kind === 'ring' ? a : f.kind === 'smoke' ? a * .6 : Math.min(1, a * 1.5);
     if (f.kind === 'brick') { cx.save(); cx.translate(f.x, f.y); cx.rotate(f.rot); cx.fillStyle = f.color; cx.fillRect(-f.r, -f.r * .6, f.r * 2, f.r * 1.2); cx.restore(); }
@@ -173,13 +191,13 @@ function draw() {
 }
 
 function showEnd() {
-  $('final').textContent = '⭐ ' + stars; $('end').hidden = false; $('drop').hidden = true;
+  $('final').textContent = (plane.win ? '🏆 ' : '💥 ') + '⭐ ' + stars; $('end').hidden = false; $('drop').hidden = true;
   $('end').querySelectorAll('.conf').forEach(e => e.remove());
-  for (let i = 0; i < 24; i++) { const s = document.createElement('span'); s.className = 'conf'; s.textContent = ['🎉', '⭐', '🎊', '✨'][i % 4]; s.style.left = (i * 4.2 + Math.random() * 3) + '%'; s.style.animationDelay = (-Math.random() * 3) + 's'; $('end').append(s); }
-  tone(523, .2, 'triangle', .1); tone(659, .2, 'triangle', .1, .2); tone(784, .5, 'triangle', .1, .4); ($('again') as HTMLElement).focus();
+  if (plane.win) for (let i = 0; i < 24; i++) { const s = document.createElement('span'); s.className = 'conf'; s.textContent = ['🎉', '⭐', '🎊', '✨'][i % 4]; s.style.left = (i * 4.2 + Math.random() * 3) + '%'; s.style.animationDelay = (-Math.random() * 3) + 's'; $('end').append(s); }
+  ($('again') as HTMLElement).focus();
 }
 function restart() {
-  stars = 0; shownScore = -1; Object.assign(plane, { x: -150, y: SKY, base: SKY, pass: 0, mode: 'fly', speed: 230, cool: 0 }); bombs.length = 0; fx.length = 0;
+  stars = 0; shownScore = -1; Object.assign(plane, { x: -150, y: SKY, base: SKY, pass: 0, mode: 'fly', speed: 230, cool: 0, vy: 0, spin: 0, win: false }); bombs.length = 0; fx.length = 0;
   $('end').hidden = true; $('drop').hidden = false; $('left').textContent = '✈️ ' + '●'.repeat(PASSES); newTown();
 }
 $('again').addEventListener('click', restart);
