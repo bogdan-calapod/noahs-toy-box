@@ -61,6 +61,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 
 ### boom-plane (2D canvas, no libraries)
 - A plane flies left to right across the screen at a steady speed and comes back in from the left. One big 💣 button (or a tap anywhere, or any arrow/OK on a remote) drops a bomb (0.45 s cooldown). A bomb takes the top floor off the building it hits (2-5 floors each), so each building needs several hits; bricks fly, dust, a small shake. A flattened building gives a star; flatten the whole town and a new one rises. Missed bombs just puff on the ground. No way to lose.
+- End game: every time the plane re-enters from the left it flies 62 units lower (8 passes, about 10 s each, shown as dots top centre); after the last pass it glides down, lands, rolls to a stop, and the end screen shows the stars (⭐ = buildings flattened) with confetti and a 🔁 button to start over. Low passes fly behind the buildings. Nothing is lost; the game just ends after about 90 s.
 - Bomb physics: gravity 900, it keeps the plane's forward speed (190), so you drop before you are over the target. The world is 720 high and as wide as the screen needs (`W` follows the aspect ratio); a wide phone gets about 7 buildings, about 25 hits a town.
 - Hold the 🧸 button (or Back) for 1 s to leave. Synth sounds only (engine hum, whistle, boom).
 - Checked in headless Chrome: a scripted player cleared towns; screenshot looked right. Not tried on a real device.
@@ -133,3 +134,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-31 Ship Ahoy on TV: weather button shown, OK tap cycles weather, OK hold honks, horn button hidden; the boat you ram sinks too. tsc only; not seen on screen.
 - 2026-12-31 New game: Beach Buggy (3 tracks, 6 animal drivers, power-ups, 3 computer racers, medals). Looked at in headless Chrome with software GL (the shared-browser Chromium started with --no-sandbox, driven over CDP); sound and real-device feel are untested.
 - 2026-12-31 New game: Boom Plane (2D, drop bombs that take a floor off each building).
+- 2026-12-31 Boom Plane: the plane flies lower on every pass and lands after 8, then an end screen with stars and a replay button. Checked headless with a scripted player (ends after ~86 s).

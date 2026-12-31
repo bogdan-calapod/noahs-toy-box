@@ -55,7 +55,9 @@ function newTown(fresh = true) {
 const topY = (b: Building) => GROUND - b.shown * FLOOR, logTop = (b: Building) => GROUND - b.floors * FLOOR; // what you see, and where a bomb counts as hitting
 
 // ---- plane, bombs, effects ----
-const plane = { x: -150, y: 150, t: 0, cool: 0 };
+const plane = { x: -150, y: 150, t: 0, cool: 0, base: 150, pass: 0, mode: 'fly' as 'fly' | 'land' | 'done', speed: 230, x0: 0, y0: 0, wait: 0 };
+const STEP = 62, PASSES = 8; // each time the plane comes round it flies lower; after the last pass it lands and the game ends
+const SKY = 150, LAND_Y = GROUND - 40;
 const bombs: { x: number; y: number; vx: number; vy: number; a: number }[] = [];
 type Fx = { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; color: string; kind: 'brick' | 'puff' | 'ring' | 'star' | 'smoke'; rot: number };
 const fx: Fx[] = [];
@@ -63,7 +65,7 @@ let shake = 0, shownScore = -1;
 function dust(x: number, y: number, n: number, color = '#e9e2d3') { for (let i = 0; i < n; i++) fx.push({ x: x + rnd(-20, 20), y: y + rnd(-10, 10), vx: rnd(-60, 60), vy: rnd(-90, -10), life: rnd(.7, 1.3), max: 1.3, r: rnd(14, 28), color, kind: 'puff', rot: 0 }); }
 function bricks(x: number, y: number, w: number, color: string, n: number) { for (let i = 0; i < n; i++) fx.push({ x: x + rnd(-w / 2, w / 2), y, vx: rnd(-230, 230), vy: rnd(-420, -120), life: rnd(1, 1.6), max: 1.6, r: rnd(6, 13), color, kind: 'brick', rot: rnd(0, 6) }); }
 function drop() {
-  if (plane.cool > 0) return; plane.cool = .45;
+  if (plane.cool > 0 || plane.mode !== 'fly') return; plane.cool = .45;
   bombs.push({ x: plane.x + 10, y: plane.y + 30, vx: 190, vy: 40, a: 0 });
   tone(1300, .8, 'sine', .07, 0, -1000);
 }
@@ -79,9 +81,20 @@ function hitBuilding(b: Building, x: number) {
 }
 
 function update(dt: number) {
-  plane.t += dt; plane.cool -= dt; plane.x += 230 * dt; plane.y = 150 + Math.sin(plane.t * 1.6) * 24;
-  if (plane.x > W + 160) plane.x = -160; // off the right edge, back in from the left
-  if (Math.random() < dt * 14) fx.push({ x: plane.x - 70, y: plane.y + 8, vx: -20, vy: -8, life: 1, max: 1, r: 9, color: '#ffffff', kind: 'smoke', rot: 0 });
+  plane.t += dt; plane.cool -= dt; plane.x += plane.speed * dt;
+  const wob = Math.sin(plane.t * 1.6) * 24 * (plane.mode === 'fly' ? 1 - plane.pass / (PASSES + 1) : 0);
+  if (plane.mode === 'fly') {
+    plane.base += (SKY + plane.pass * STEP - plane.base) * Math.min(1, dt * 1.5); plane.y = plane.base + wob;
+    if (plane.x > W + 160) { // off the right edge, back in from the left, a little lower
+      plane.x = -160; plane.pass++; $('left').textContent = '✈️ ' + '●'.repeat(Math.max(0, PASSES - plane.pass)) + '○'.repeat(plane.pass);
+      if (plane.pass >= PASSES) { plane.mode = 'land'; plane.x0 = plane.x; plane.y0 = plane.y; }
+    }
+  } else if (plane.mode === 'land') { // glide down over the whole screen, touch down, roll to a stop
+    const k = Math.min(1, (plane.x - plane.x0) / (W * .6)), e = k * k * (3 - 2 * k);
+    plane.y = plane.y0 + (LAND_Y - plane.y0) * e;
+    if (k >= 1) { plane.y = LAND_Y; plane.speed = Math.max(0, plane.speed - 170 * dt); if (plane.speed <= 0) { plane.mode = 'done'; plane.wait = 1; dust(plane.x, GROUND, 6, '#d8d2c0'); tone(220, .3, 'triangle', .1); } }
+  } else if ((plane.wait -= dt) > 0 === false && $('end').hidden) showEnd();
+  if (plane.mode !== 'done' && Math.random() < dt * 14) fx.push({ x: plane.x - 70, y: plane.y + 8, vx: -20, vy: -8, life: 1, max: 1, r: 9, color: '#ffffff', kind: 'smoke', rot: 0 });
   for (let i = bombs.length - 1; i >= 0; i--) {
     const b = bombs[i], oy = b.y; b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a = Math.atan2(b.vy, b.vx);
     let gone = false;
@@ -124,7 +137,7 @@ function drawBuilding(b: Building) {
   if (n > 0) { cx.fillStyle = '#6b4a2b'; cx.fillRect(b.x + b.w / 2 - 12, GROUND - 34, 24, 34); } // door
 }
 function drawPlane() {
-  cx.save(); cx.translate(plane.x, plane.y); cx.rotate(Math.sin(plane.t * 1.6 + 1.2) * .06);
+  cx.save(); cx.translate(plane.x, plane.y); cx.rotate(plane.mode === 'fly' ? Math.sin(plane.t * 1.6 + 1.2) * .06 : plane.mode === 'land' && plane.y < LAND_Y - 3 ? .1 : 0);
   cx.fillStyle = '#d93a3a'; cx.beginPath(); cx.ellipse(0, 0, 72, 25, 0, 0, 7); cx.fill();                 // body
   cx.fillStyle = '#b52c2c'; cx.beginPath(); cx.moveTo(-58, -4); cx.lineTo(-92, -38); cx.lineTo(-74, -38); cx.lineTo(-40, -10); cx.fill(); // tail
   cx.fillStyle = '#f2f2f2'; cx.beginPath(); cx.ellipse(-12, 4, 28, 13, -.2, 0, 7); cx.fill();            // wing
@@ -144,7 +157,9 @@ function draw() {
   cx.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 5; i++) { const x = ((i * 330 + plane.t * 14 * (1 + i % 2)) % (W + 300)) - 150, y = 70 + (i * 97) % 220; cx.beginPath(); cx.ellipse(x, y, 70, 24, 0, 0, 7); cx.ellipse(x + 40, y - 14, 46, 26, 0, 0, 7); cx.ellipse(x - 40, y - 8, 40, 20, 0, 0, 7); cx.fill(); }
   cx.save(); if (shake > .3) cx.translate(rnd(-shake, shake), rnd(-shake, shake));
   cx.fillStyle = '#7cc86a'; cx.fillRect(-20, GROUND, W + 40, H - GROUND + 20); cx.fillStyle = '#5eac52'; cx.fillRect(-20, GROUND, W + 40, 10);
+  if (plane.mode === 'fly') drawPlane(); // low passes go behind the buildings; the landing is in front
   for (const b of buildings) if (!b.dead) drawBuilding(b);
+  if (plane.mode !== 'fly') drawPlane();
   for (const f of fx) {
     const a = Math.max(0, f.life / f.max); cx.globalAlpha = f.kind === 'ring' ? a : f.kind === 'smoke' ? a * .6 : Math.min(1, a * 1.5);
     if (f.kind === 'brick') { cx.save(); cx.translate(f.x, f.y); cx.rotate(f.rot); cx.fillStyle = f.color; cx.fillRect(-f.r, -f.r * .6, f.r * 2, f.r * 1.2); cx.restore(); }
@@ -154,10 +169,20 @@ function draw() {
     cx.globalAlpha = 1;
   }
   for (const b of bombs) { cx.save(); cx.translate(b.x, b.y); cx.rotate(b.a); cx.fillStyle = '#2b2d33'; cx.beginPath(); cx.ellipse(0, 0, 20, 12, 0, 0, 7); cx.fill(); cx.fillStyle = '#e8284a'; cx.beginPath(); cx.moveTo(-14, 0); cx.lineTo(-30, -11); cx.lineTo(-30, 11); cx.fill(); cx.fillStyle = '#fff'; cx.fillRect(4, -3, 6, 6); cx.restore(); }
-  drawPlane();
   cx.restore();
 }
 
+function showEnd() {
+  $('final').textContent = '⭐ ' + stars; $('end').hidden = false; $('drop').hidden = true;
+  $('end').querySelectorAll('.conf').forEach(e => e.remove());
+  for (let i = 0; i < 24; i++) { const s = document.createElement('span'); s.className = 'conf'; s.textContent = ['🎉', '⭐', '🎊', '✨'][i % 4]; s.style.left = (i * 4.2 + Math.random() * 3) + '%'; s.style.animationDelay = (-Math.random() * 3) + 's'; $('end').append(s); }
+  tone(523, .2, 'triangle', .1); tone(659, .2, 'triangle', .1, .2); tone(784, .5, 'triangle', .1, .4); ($('again') as HTMLElement).focus();
+}
+function restart() {
+  stars = 0; shownScore = -1; Object.assign(plane, { x: -150, y: SKY, base: SKY, pass: 0, mode: 'fly', speed: 230, cool: 0 }); bombs.length = 0; fx.length = 0;
+  $('end').hidden = true; $('drop').hidden = false; $('left').textContent = '✈️ ' + '●'.repeat(PASSES); newTown();
+}
+$('again').addEventListener('click', restart);
 // ---- controls: the button, a tap anywhere, or OK on a remote ----
 $('drop').addEventListener('pointerdown', e => { e.stopPropagation(); drop(); $('drop').classList.add('on'); });
 for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('drop').addEventListener(n, () => $('drop').classList.remove('on'));
@@ -171,12 +196,13 @@ addEventListener('blur', () => down.clear());
 addEventListener('keydown', e => {
   const rep = e.repeat || down.has(e.key); down.add(e.key);
   if (e.key === 'Escape') { if (!rep) $('home').dispatchEvent(new PointerEvent('pointerdown')); return; }
+  if (!$('end').hidden) return; // the again button takes the keys
   if (['Enter', ' ', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); if (!rep) drop(); }
 });
 addEventListener('keyup', e => { down.delete(e.key); if (e.key === 'Escape') { $('home').dispatchEvent(new PointerEvent('pointerup')); clearTimeout(homeTimer); } });
 
-resize(); newTown();
+resize(); newTown(); $('left').textContent = '✈️ ' + '●'.repeat(PASSES);
 let last = performance.now();
 const loop = (now: number) => { const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); draw(); loopId = requestAnimationFrame(loop); };
 let loopId = requestAnimationFrame(loop);
-(window as any).__plane = { update, draw, plane, buildings: () => buildings, bombs, drop, stop: () => cancelAnimationFrame(loopId), stars: () => stars, fx };
+(window as any).__plane = { update, draw, plane, buildings: () => buildings, bombs, drop, stop: () => cancelAnimationFrame(loopId), stars: () => stars, fx, restart };

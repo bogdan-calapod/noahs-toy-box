@@ -12,11 +12,19 @@ button:focus-visible{outline:1.4vh solid #e8284a;outline-offset:.6vh}
 #drop.on{background:#ff8a1f}
 #home{left:3vw;top:3vh;width:15vh;height:15vh;font-size:8vh;background:#fff linear-gradient(#ffc400,#ffc400) bottom/100% 0% no-repeat;transition:background-size .1s}
 #home.on{background-size:100% 100%;transition:background-size .9s linear}
+#left{position:fixed;left:50%;transform:translateX(-50%);top:3vh;font-size:7vh;color:#fff;text-shadow:0 .5vh 0 rgba(0,0,0,.35);letter-spacing:.5vh;white-space:nowrap}
+#end{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;background:rgba(0,0,0,.3);overflow:hidden}
+#end b{font-size:26vh;line-height:1;color:#fff;text-shadow:0 1vh 0 rgba(0,0,0,.35)}
+#again{position:static;width:26vh;height:22vh;font-size:12vh;background:#ffc400}
+.conf{position:absolute;top:-12vh;font-size:8vh;animation:fall 3.2s linear infinite}
+@keyframes fall{to{transform:translateY(125vh) rotate(540deg)}}
+[hidden]{display:none!important}
 #score{position:fixed;right:3vw;top:3vh;font-size:9vh;font-weight:bold;color:#fff;text-shadow:0 .6vh 0 rgba(0,0,0,.35)}
 </style></head>
 <body><canvas id="c"></canvas>
 <button id="home" aria-label="Toy box">🧸</button>
-<div id="score"></div>
+<div id="score"></div><div id="left"></div>
+<div id="end" hidden><b id="final"></b><button id="again" aria-label="Fly again">🔁</button></div>
 <button id="drop" aria-label="Drop a bomb">💣</button>
 <script>
 // If a game fails to start (old TV WebView), say why on screen instead of showing nothing.
