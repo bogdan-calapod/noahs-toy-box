@@ -198,7 +198,7 @@ function showEnd() {
 }
 function restart() {
   stars = 0; shownScore = -1; Object.assign(plane, { x: -150, y: SKY, base: SKY, pass: 0, mode: 'fly', speed: 230, cool: 0, vy: 0, spin: 0, win: false }); bombs.length = 0; fx.length = 0;
-  $('end').hidden = true; $('drop').hidden = false; $('left').textContent = '✈️ ' + '●'.repeat(PASSES); newTown();
+  $('end').hidden = true; $('left').textContent = '✈️ ' + '●'.repeat(PASSES); newTown();
 }
 $('again').addEventListener('click', restart);
 // ---- controls: the button, a tap anywhere, or OK on a remote ----

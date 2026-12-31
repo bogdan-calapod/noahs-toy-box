@@ -25,7 +25,7 @@ button:focus-visible{outline:1.4vh solid #e8284a;outline-offset:.6vh}
 <button id="home" aria-label="Toy box">🧸</button>
 <div id="score"></div><div id="left"></div>
 <div id="end" hidden><b id="final"></b><button id="again" aria-label="Fly again">🔁</button></div>
-<button id="drop" aria-label="Drop a bomb">💣</button>
+<button id="drop" hidden aria-label="Drop a bomb">💣</button>
 <script>
 // If a game fails to start (old TV WebView), say why on screen instead of showing nothing.
 function showErr(m){var d=document.createElement('pre');d.style.cssText='position:fixed;left:0;top:0;right:0;z-index:99;margin:0;padding:8px;background:#fff;color:#c00;font:16px monospace;white-space:pre-wrap';d.textContent=m;(document.body||document.documentElement).appendChild(d)}
