@@ -104,7 +104,7 @@ const islandsNear = () => [...ports, home, ...[...chunks.values()].flatMap(c => 
 // ---- ships ----
 let spec = SHIPS[0], ship: ReturnType<typeof makeShip>; // built once a ship is picked, after the models load
 const me = { x: 0, z: 0, a: 0, v: 0, going: false };
-let cargo: THREE.Group[] = [], others: { group: THREE.Group; a: number; v: number; r: number; liner: number }[] = [];
+let cargo: THREE.Group[] = [], others: { group: THREE.Group; a: number; v: number; r: number; liner: number; sunk: number }[] = [];
 let load: { t: number; unload: boolean; port: Port; crates: THREE.Group[] } | null = null;
 let served: Port | null = null, playing = false, dest = 0, time = 0;
 // funnel smoke on the big liners, and a sinking if the player rams another boat
@@ -173,7 +173,7 @@ function start(i: number) {
   cargo = []; load = null; served = null; dest = 0;
   others = Array.from({ length: 10 }, (_, n) => {
     const [name, scale] = TRAFFIC[(n + seed) % TRAFFIC.length];
-    const g = model(name, scale), o = { group: g, a: 0, v: 3 + Math.random() * 3, r: radius(g), liner: name === 'ship-ocean-liner' ? scale : 0 };
+    const g = model(name, scale), o = { group: g, a: 0, v: 3 + Math.random() * 3, r: radius(g), liner: name === 'ship-ocean-liner' ? scale : 0, sunk: 0 };
     addHeadlight(o.group, lamps); place(o, true); world.add(o.group); return o;
   });
   wake.forEach(w => { w.life = 0; w.mesh.visible = false; world.add(w.mesh); });
@@ -238,7 +238,7 @@ const cycleWeather = () => { $('weather').classList.toggle('auto', weather.cycle
 $('weather').addEventListener('pointerdown', cycleWeather);
 $('lamp').addEventListener('pointerdown', () => { lampsOn = lampK <= 0; }); // toggles whatever the lights are doing now
 if (TV) $('lamp').hidden = true; // phone only
-if (TV) $('weather').hidden = true; // on TV the weather just stays automatic
+if (TV) $('horn').hidden = true; // on TV the remote's OK does the weather (tap) and the horn (hold)
 let homeTimer = 0;
 function toPick() { playing = false; music.pause(); weather.silence(); held.clear(); $('hud').hidden = true; $('pick').hidden = $('box').hidden = false; }
 $('home').addEventListener('pointerdown', () => { homeTimer = window.setTimeout(toPick, 900); $('home').classList.add('on'); });
@@ -294,10 +294,13 @@ addEventListener('keydown', e => {
   else if (rep) return;
   else if (d && d[1] < 0) goBtn(); // up: go/stop
   else if (d) { if (!$('cargo').hidden) startCargo(); } // down: load/unload
+  else if (TV) { okFired = false; clearTimeout(okTimer); okTimer = window.setTimeout(() => { okFired = true; hornBtn(); }, 450); } // OK: tap = weather, hold = horn
   else hornBtn(); // OK: horn
 });
+let okTimer = 0, okFired = false;
 addEventListener('keyup', e => {
   down.delete(e.key);
+  if (TV && playing && (e.key === 'Enter' || e.key === ' ')) { clearTimeout(okTimer); if (!okFired) cycleWeather(); okFired = false; }
   if (e.key === 'ArrowLeft') held.delete(-10); if (e.key === 'ArrowRight') held.delete(-11);
   if (e.key === 'Escape') { $('home').dispatchEvent(new PointerEvent('pointerup')); clearTimeout(homeTimer); $('box').classList.remove('on'); }
 });
@@ -349,8 +352,15 @@ function update(dt: number) {
     const p = o.group.position;
     for (const i of islandsNear()) if (Math.hypot(p.x - i.x, p.z - i.z) < i.r + 14) { o.a += turnTo(o.a, Math.atan2(p.z - i.z, p.x - i.x)) * dt * 2; break; }
     p.x += Math.cos(o.a) * o.v * dt; p.z += Math.sin(o.a) * o.v * dt; bob(o.group, o.a, n + 1); rowAnim(o.group, dt, o.v);
+    if (o.sunk > 0) { // the boat you hit goes down as well, then a new one sails in from far away
+      o.sunk += dt; o.v *= Math.max(0, 1 - dt * 2.5);
+      p.y -= o.sunk * o.sunk * 2.4; o.group.rotation.z += Math.min(o.sunk * .5, 1.1);
+      if (Math.random() < dt * 24 && o.sunk < 2.4) smoke.emit(new THREE.Vector3(p.x + (Math.random() - .5) * o.r * 2, .3, p.z + (Math.random() - .5) * o.r), { color: 0xffffff, size: .7, rise: 1.4, life: 1.6, grow: 1.6, alpha: .7, wind: [0, 0] });
+      if (o.sunk > 3.4) { o.sunk = 0; o.v = 3 + Math.random() * 3; place(o, false); }
+      return;
+    }
     if (Math.hypot(p.x - me.x, p.z - me.z) > 170) place(o, false);
-    if (!sunk && !driving && Math.hypot(p.x - me.x, p.z - me.z) < (o.r + myR) * .8) sink(); // ramming another boat
+    if (!sunk && !driving && Math.hypot(p.x - me.x, p.z - me.z) < (o.r + myR) * .8) { o.sunk = .001; sink(); } // ramming another boat: both go down
   });
   puffT -= dt;
   if (puffT <= 0) {
