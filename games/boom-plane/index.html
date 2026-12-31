@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Boom Plane</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh}
+button{border:0;border-radius:24px;background:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25);font-size:9vh;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none;font-weight:bold;color:#223;position:fixed}
+button:focus-visible{outline:1.4vh solid #e8284a;outline-offset:.6vh}
+#drop{right:3vw;bottom:4vh;width:24vh;height:24vh;font-size:13vh;background:#ffc400}
+#drop.on{background:#ff8a1f}
+#home{left:3vw;top:3vh;width:15vh;height:15vh;font-size:8vh;background:#fff linear-gradient(#ffc400,#ffc400) bottom/100% 0% no-repeat;transition:background-size .1s}
+#home.on{background-size:100% 100%;transition:background-size .9s linear}
+#score{position:fixed;right:3vw;top:3vh;font-size:9vh;font-weight:bold;color:#fff;text-shadow:0 .6vh 0 rgba(0,0,0,.35)}
+</style></head>
+<body><canvas id="c"></canvas>
+<button id="home" aria-label="Toy box">🧸</button>
+<div id="score"></div>
+<button id="drop" aria-label="Drop a bomb">💣</button>
+<script>
+// If a game fails to start (old TV WebView), say why on screen instead of showing nothing.
+function showErr(m){var d=document.createElement('pre');d.style.cssText='position:fixed;left:0;top:0;right:0;z-index:99;margin:0;padding:8px;background:#fff;color:#c00;font:16px monospace;white-space:pre-wrap';d.textContent=m;(document.body||document.documentElement).appendChild(d)}
+addEventListener('error',function(e){showErr((e.message||'error')+' '+String(e.filename||'').split('/').pop()+':'+e.lineno)});
+addEventListener('unhandledrejection',function(e){showErr('promise: '+(e.reason&&e.reason.message||e.reason))});
+</script>
+<script src="game.js"></script></body></html>
