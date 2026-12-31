@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Beach Buggy</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh}
+button{border:0;border-radius:24px;background:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25);font-size:9vh;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none;font-weight:bold;color:#223}
+button:focus-visible{outline:1.4vh solid #e8284a;outline-offset:.6vh}
+button.on{background:#ffc400}
+.a{position:fixed;width:19vh;height:19vh}
+#box,#home{left:3vw;top:3vh;width:15vh;height:15vh;font-size:8vh}
+#left{left:3vw;bottom:4vh}#right{left:calc(3vw + 23vh);bottom:4vh}
+#turbo{right:3vw;bottom:4vh;font-size:7vh}#item{right:3vw;bottom:28vh;background:#ffc400;animation:p .8s infinite alternate}
+@keyframes p{to{transform:scale(1.1)}}
+#lap,#place{position:fixed;top:3vh;font-size:9vh;font-weight:bold;color:#fff;text-shadow:0 .6vh 0 rgba(0,0,0,.35)}
+#lap{left:50%;transform:translateX(-50%)}#place{right:3vw;font-size:13vh;line-height:1}
+#big{position:fixed;left:0;right:0;top:25%;text-align:center;font-size:30vh;line-height:1;color:#fff;text-shadow:0 1vh 0 rgba(0,0,0,.35);pointer-events:none}
+#pick{position:fixed;inset:0;display:flex;flex-wrap:nowrap;align-items:center;gap:2vw;padding:0 6vw;background:#8fd3ff;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none}
+#pick::-webkit-scrollbar{display:none}
+#pick button{flex:none;touch-action:pan-x;width:25vw;height:42vh;font-size:5vh;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#pick button i{font-style:normal;font-size:19vh;line-height:1.1}
+#pick>:first-child{margin-left:auto}#pick>:last-child{margin-right:auto}
+#end{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;background:rgba(0,0,0,.35);overflow:hidden}
+#end b{font-size:34vh;line-height:1}#again{width:26vh;height:22vh;font-size:12vh;background:#ffc400}
+.conf{position:absolute;top:-12vh;font-size:8vh;animation:fall 3.2s linear infinite}
+@keyframes fall{to{transform:translateY(125vh) rotate(540deg)}}
+[hidden]{display:none!important}
+#home{background:#fff linear-gradient(#ffc400,#ffc400) bottom/100% 0% no-repeat;transition:background-size .1s}
+#home.on{background-size:100% 100%;transition:background-size .9s linear}
+</style></head>
+<body><canvas id="gl"></canvas>
+<div id="hud" hidden>
+<button class="a" id="home" aria-label="Back to the picker">🏠</button>
+<div id="lap"></div><div id="place"></div>
+<button class="a" id="left" aria-label="Left">⬅️</button><button class="a" id="right" aria-label="Right">➡️</button>
+<button class="a" id="item" aria-label="Use power-up" hidden></button><button class="a" id="turbo" aria-label="Turbo">🔥</button>
+<div id="big"></div>
+</div>
+<div id="end" hidden><b id="medal"></b><button id="again" aria-label="Race again">🔁</button></div>
+<div id="pick"></div>
+<button class="a" id="box" aria-label="Toy box">🧸</button>
+<script>
+// If a game fails to start (old TV WebView), say why on screen instead of showing nothing.
+function showErr(m){var d=document.createElement('pre');d.style.cssText='position:fixed;left:0;top:0;right:0;z-index:99;margin:0;padding:8px;background:#fff;color:#c00;font:16px monospace;white-space:pre-wrap';d.textContent=m;(document.body||document.documentElement).appendChild(d)}
+addEventListener('error',function(e){showErr((e.message||'error')+' '+String(e.filename||'').split('/').pop()+':'+e.lineno)});
+addEventListener('unhandledrejection',function(e){showErr('promise: '+(e.reason&&e.reason.message||e.reason))});
+</script>
+<script src="game.js"></script></body></html>

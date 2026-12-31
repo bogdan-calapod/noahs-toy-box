@@ -19,7 +19,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 
 ## Layout
 - `launcher/` selection screen (`games.js` lists the games)
-- `games/<id>/` one game: `index.html`, `icon.png`, `src/game.ts`
+- `games/<id>/` one game (`beach-buggy` is the fourth): `index.html`, `icon.png`, `src/game.ts`
 - `android/` WebView shell. `build.sh` makes a sideload APK; `build.gradle` makes the Play AAB. Icon: blocks N-T-B, in `android/res/mipmap-*` (512 px Play copy in `android/play-store-icon-512.png`, banner `android/play-feature-graphic-1024x500.png`; store listing was set via the Play API on 2026-12-28). Package id `com.noah.toybox` (the old `ro.family.kidrails` sideload is a separate app).
 - `scripts/build.js` builds everything into `dist/`
 - `npm run build` for the web, `npm run apk` (sideload) or `npm run aab` (Play) for Android. Bump the manifest versionName for each release.
@@ -49,6 +49,15 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - The `.glb` files have their texture reference stripped; `colormap.png` is applied in code.
 - Sounds are synth placeholders; the owner will supply recordings.
 - Rejected: hand-built furry realistic models (the owner found them creepy).
+
+### beach-buggy (three.js)
+- Kart racing in the spirit of Beach Buggy Racing, all original: three tracks (Beach, Jungle, Volcano; closed loops from `tracks.ts`, road half-width 8.5, ~880 units, 3 laps, about 90 s) and six little animal drivers (dog, cat, frog, monkey, panda, fox) in code-built buggies (`buggy.ts`). Picker: pick a track, then a driver.
+- Forgiving: the buggy drives itself (cruise 31 units/s); hold left/right to steer; soft walls keep you on the road and never stop you. Turbo button (🔥, two charges, one comes back every 6 s). Power-up boxes (gold cubes, three lanes at eight places, back after 5 s): rocket (homes on the next buggy ahead, who spins for a second), speed boost, shield (pops a rocket). Nothing can hurt or stop you for long.
+- Three computer buggies follow the road with a little rubber banding (they speed up if you fall 16+ steps behind, slow down if they are 6+ ahead) so races stay close but a clean run usually wins. They use power-ups after a short random delay. Cars push each other apart softly.
+- Start: 3-2-1 countdown, then GO. After the finish: medal (🥇🥈🥉, a shell for 4th), confetti, a 🔁 button to race again. Hold the home button for 1 s to go back to the picker.
+- TV: left/right steer, up = turbo, OK = power-up; hold Back to leave. Phone: arrow buttons, 🔥 and the power-up button.
+- Checked headless on this server (Chrome with software GL via the CDP port, see log): all three tracks run 3 laps, finish and show the medal. `#race=<track>,<driver>` in the URL starts a race straight away (for testing); `window.__buggy` exposes the state.
+- Sounds are synth (engine hum, countdown beeps, pick-ups, rocket, finish chime); no music yet. Scenery is instanced code-built shapes (palms, trees, mushrooms, rocks, lava), no model files.
 
 ### ship-ahoy (three.js)
 - 17 boats to pick from, in a scrolling row: four pirate ships (small, medium, large, ghost), container and cargo ships, ocean liner and a bigger cruise ship (same size as the traffic liner), fishing boat, two tugs, sailboat, speedboat, rowboat, houseboat, merchant ship, little sailer, pirate rowboat (every Kenney boat except the wreck). Steer left/right, go/stop, horn. Cargo spots for the newer boats (`rayY` hulls in `ships.ts`) were computed from the models' top profiles, not checked by eye.
@@ -116,3 +125,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-29 Ship Ahoy: home island with road, car, trailer and boat ramp; every game starts by driving the boat to the ramp and launching it. tsc and Node checks only; not seen on screen.
 - 2026-12-29 Ship Ahoy: sail back to the ramp and the boat goes back on the trailer, so you can drive again. tsc only; not seen on screen.
 - 2026-12-31 Ship Ahoy on TV: weather button shown, OK tap cycles weather, OK hold honks, horn button hidden; the boat you ram sinks too. tsc only; not seen on screen.
+- 2026-12-31 New game: Beach Buggy (3 tracks, 6 animal drivers, power-ups, 3 computer racers, medals). Looked at in headless Chrome with software GL (the shared-browser Chromium started with --no-sandbox, driven over CDP); sound and real-device feel are untested.
