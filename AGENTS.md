@@ -137,3 +137,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-31 New game: Boom Plane (2D, drop bombs that take a floor off each building).
 - 2026-12-31 Boom Plane: the plane flies lower on every pass and lands after 8, then an end screen with stars and a replay button. Checked headless with a scripted player (ends after ~86 s).
 - 2026-12-31 Boom Plane: rust speckles on buildings; the plane now crashes (lose) if it touches a building, with a win after 8 passes and ⚠️ warnings. Scripted checks: no bombing loses on pass 5, bombing the tall ones wins.
+- 2026-12-31 Boom Plane: no building in the first 270 units from the left edge (too hard to hit as the plane enters).

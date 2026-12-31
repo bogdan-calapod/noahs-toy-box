@@ -46,7 +46,7 @@ const COLORS = ['#e0604a', '#4f9bd9', '#f0b93a', '#8e6bd1', '#52b788', '#f08a5d'
 let buildings: Building[] = [], stars = 0, rebuildT = 0, winT = 0;
 const maxFloors = () => Math.max(1, Math.floor((GROUND - bottomAt(Math.min(PASSES - 1, plane.pass + 1)) - 12) / FLOOR)); // a rebuilt town never blocks the plane's next pass
 function newTown(fresh = true) {
-  buildings = []; let x = 40 + rnd(0, 30);
+  buildings = []; let x = 270 + rnd(0, 40); // nothing right at the left edge, where the plane has only just come in and there is no time to aim
   while (x < W - 110) {
     const w = rnd(100, 150), floors = Math.min(2 + Math.floor(Math.random() * 4), maxFloors());
     buildings.push({ x, w, floors, shown: fresh ? 0 : floors, color: COLORS[Math.floor(Math.random() * COLORS.length)], roof: Math.floor(Math.random() * 3), lit: Array.from({ length: 40 }, () => Math.random() < .7), dead: false,
