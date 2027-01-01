@@ -1,4 +1,4 @@
-import { ROWS, buildLevel, Level } from './levels';
+import { ROWS, PER_SCENE, buildLevel, Level } from './levels';
 
 const $ = (id: string) => document.getElementById(id)!;
 const cv = $('c') as HTMLCanvasElement, g = cv.getContext('2d')!;
@@ -105,7 +105,7 @@ const tiles = THEMES.map(th => {
 type Enemy = { x: number; y: number; vx: number; vy: number; w: number; h: number; alive: boolean; squash: number; dead: boolean; active: boolean };
 type Coin = { x: number; y: number; got: boolean };
 type Bit = { x: number; y: number; vx: number; vy: number; life: number; c: string; s: number; grav: number };
-let lvl: Level, li = 0, color = 0, state: 'pick' | 'play' | 'goal' | 'end' = 'pick', time = 0, coins = 0, cam = 0, goalT = 0, flagY = 0;
+let lvl: Level, li = 0, ln = 0, color = 0, state: 'pick' | 'play' | 'goal' | 'end' = 'pick', time = 0, coins = 0, cam = 0, goalT = 0, flagY = 0;
 let enemies: Enemy[] = [], coinList: Coin[] = [], power: { x: number; y: number; got: boolean } | null = null, bits: Bit[] = [];
 const P = { x: 0, y: 0, vx: 0, vy: 0, w: 12, h: 14, ground: false, face: 1, coyote: 0, buffer: 0, hurt: 0, stun: 0, inv: 0, safeX: 0, safeY: 0, anim: 0 };
 const held = new Map<number, -1 | 1>();
@@ -129,15 +129,19 @@ function moveBox(b: { x: number; y: number; vx: number; vy: number; w: number; h
 const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 function burst(x: number, y: number, n: number, c: string, speed = 90, grav = 300) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = speed * (.4 + Math.random() * .6); bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, life: .5 + Math.random() * .4, c, s: 2, grav }); } }
 
-function loadLevel(i: number) {
-  li = i; lvl = buildLevel(i); time = 0; bits = []; goalT = 0; flagY = 0;
+// best level finished per scene, so the level picker can show stars
+const done: number[] = (() => { try { const v = JSON.parse(localStorage.hopDone || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } })();
+function markDone() { done[li] = Math.max(done[li] ?? -1, ln); try { localStorage.hopDone = JSON.stringify(done); } catch { /* private mode */ } }
+
+function loadLevel(i: number, n = 0) {
+  li = i; ln = n; lvl = buildLevel(i, n); time = 0; bits = []; goalT = 0; flagY = 0;
   enemies = lvl.ents.filter(e => e.k === 'E').map(e => ({ x: e.x * T + 1, y: e.y * T + 4, vx: -24, vy: 0, w: 14, h: 12, alive: true, squash: 0, dead: false, active: false }));
   coinList = lvl.ents.filter(e => e.k === 'o').map(e => ({ x: e.x * T + 3, y: e.y * T + 3, got: false }));
   const s = lvl.ents.find(e => e.k === 'S'); power = s ? { x: s.x * T + 2, y: s.y * T + 2, got: false } : null;
   let gy = 0; while (gy < ROWS && !solid(lvl.start, gy)) gy++;
   Object.assign(P, { x: lvl.start * T + 2, y: gy * T - P.h, vx: 0, vy: 0, ground: false, face: 1, coyote: 0, buffer: 0, hurt: 0, stun: 0, inv: 0, safeX: lvl.start * T + 2, safeY: gy * T - P.h });
   cam = 0; state = 'play';
-  $('lvl').textContent = [0, 1, 2].map(n => n < i ? '🚩' : n === i ? THEMES[n].icon : '⚪').join('');
+  $('lvl').textContent = Array.from({ length: PER_SCENE }, (_, k) => k < n ? '🚩' : k === n ? THEMES[i].icon : '⚪').join('');
   $('coins').textContent = '🪙 ' + coins;
   $('pick').hidden = $('box').hidden = $('end').hidden = true; $('hud').hidden = false;
   document.body.style.background = THEMES[i].sky[0]; startMusic();
@@ -178,11 +182,11 @@ function step(dt: number) {
   enemies = enemies.filter(e => !(e.dead && e.y > VH + 40) && !(!e.alive && !e.dead && e.squash <= 0));
   for (const c of coinList) if (!c.got && overlap(P, { x: c.x, y: c.y, w: 10, h: 10 })) { c.got = true; coins++; $('coins').textContent = '🪙 ' + coins; tone(988, .06, 'square', .05); tone(1319, .18, 'square', .05, .06); burst(c.x + 5, c.y + 5, 6, '#ffd23f', 60, 0); }
   if (power && !power.got && overlap(P, { x: power.x, y: power.y + Math.sin(time * 4) * 2, w: 12, h: 12 })) { power.got = true; P.inv = 10; arp([523, 659, 784, 1047, 1319], .06); burst(power.x + 6, power.y + 6, 16, '#ffffff', 120, 0); }
-  if (state === 'play' && P.x + P.w > lvl.flag * T + 6) { state = 'goal'; goalT = 0; held.clear(); P.vx = 0; arp([523, 659, 784, 1047, 784, 1047], .11, .06); }
+  if (state === 'play' && P.x + P.w > lvl.flag * T + 6) { state = 'goal'; goalT = 0; markDone(); held.clear(); P.vx = 0; arp([523, 659, 784, 1047, 784, 1047], .11, .06); }
   if (state === 'goal') {
     goalT += dt; flagY = Math.min(1, goalT / 1.2);
     if (Math.random() < dt * 20) burst(lvl.flag * T + 8 + (Math.random() - .5) * 120, 40 + Math.random() * 60, 6, `hsl(${Math.random() * 360},90%,65%)`, 80, 120);
-    if (goalT > 2.8) { if (li < 2) loadLevel(li + 1); else showEnd(); }
+    if (goalT > 2.8) { if (ln < PER_SCENE - 1) loadLevel(li, ln + 1); else showEnd(); }
   }
   for (const b of bits) { b.life -= dt; b.vy += b.grav * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
   bits = bits.filter(b => b.life > 0);
@@ -246,19 +250,25 @@ function showEnd() {
   ($('again') as HTMLElement).focus();
 }
 
-// ---- picker: colour, then level ----
-function showPick(stage: 'color' | 'level') {
+// ---- picker: colour, then scene, then level (a ⬅️ card goes back a step) ----
+function heroImg(i: number) { const img = new Image(), c = document.createElement('canvas'); c.width = 14; c.height = 14; c.getContext('2d')!.drawImage(hero[i].r[0], 0, 0); img.src = c.toDataURL(); img.alt = ''; return img; }
+function showPick(stage: 'color' | 'scene' | 'level') {
   state = 'pick'; stopMusic(); held.clear();
   const row = $('pick'); row.replaceChildren(); row.hidden = $('box').hidden = false; $('hud').hidden = $('end').hidden = true; document.body.style.background = '#7ec8f0';
-  const n = stage === 'color' ? COLORS.length : THEMES.length;
-  for (let i = 0; i < n; i++) {
-    const b = document.createElement('button');
-    if (stage === 'color') { const img = new Image(), c = document.createElement('canvas'); c.width = 14; c.height = 14; c.getContext('2d')!.drawImage(hero[i].r[0], 0, 0); img.src = c.toDataURL(); img.alt = ''; b.append(img); b.style.background = shade(COLORS[i], 1.25); }
-    else { b.textContent = THEMES[i].icon; b.style.background = THEMES[i].sky[0]; }
-    b.addEventListener('click', () => { audio(); if (stage === 'color') { color = i; showPick('level'); } else { coins = 0; loadLevel(i); } });
-    row.append(b);
+  row.className = stage;
+  let focus: HTMLElement | null = null;
+  const card = (fill: (b: HTMLButtonElement) => void, go: () => void) => { const b = document.createElement('button'); fill(b); b.addEventListener('click', () => { audio(); go(); }); row.append(b); return b; };
+  if (stage !== 'color') card(b => { b.textContent = '⬅️'; b.className = 'back'; b.setAttribute('aria-label', 'Back'); }, () => showPick(stage === 'level' ? 'scene' : 'color'));
+  if (stage === 'color') for (let i = 0; i < COLORS.length; i++) { const b = card(b => { b.append(heroImg(i)); b.style.background = shade(COLORS[i], 1.25); }, () => { color = i; showPick('scene'); }); if (i === color) focus = b; }
+  else if (stage === 'scene') for (let i = 0; i < THEMES.length; i++) { const b = card(b => { b.textContent = THEMES[i].icon; b.style.background = THEMES[i].sky[0]; }, () => { li = i; showPick('level'); }); if (i === li) focus = b; }
+  else {
+    const best = done[li] ?? -1;
+    for (let k = 0; k < PER_SCENE; k++) {
+      const b = card(b => { b.innerHTML = `<span>${k + 1}</span><i>${k <= best ? '⭐' : ''}</i>`; b.style.background = THEMES[li].sky[0]; b.style.color = li === 2 ? '#fff' : '#223'; b.setAttribute('aria-label', 'Level ' + (k + 1)); }, () => { coins = 0; loadLevel(li, k); });
+      if (k === Math.min(best + 1, PER_SCENE - 1)) focus = b;
+    }
   }
-  focusCard(row.firstElementChild as HTMLElement);
+  focusCard(focus ?? row.firstElementChild as HTMLElement);
 }
 function focusCard(b: HTMLElement | null) { if (!b) return; b.focus({ preventScroll: true }); const row = $('pick'); if (b.parentElement === row) row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2; }
 function moveFocus(dx: number) {
@@ -274,9 +284,9 @@ for (const [id, dir] of [['left', -1], ['right', 1]] as const) {
 }
 $('jump').addEventListener('pointerdown', () => { jump(); $('jump').classList.add('on'); });
 for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('jump').addEventListener(n, () => $('jump').classList.remove('on'));
-$('again').addEventListener('click', () => { coins = 0; loadLevel(0); });
+$('again').addEventListener('click', () => { coins = 0; loadLevel(li, 0); });
 let homeTimer = 0;
-$('home').addEventListener('pointerdown', () => { homeTimer = window.setTimeout(() => showPick('color'), 900); $('home').classList.add('on'); });
+$('home').addEventListener('pointerdown', () => { homeTimer = window.setTimeout(() => showPick('level'), 900); $('home').classList.add('on'); });
 for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('home').addEventListener(n, () => { clearTimeout(homeTimer); $('home').classList.remove('on'); });
 $('box').addEventListener('click', () => { location.href = '../index.html'; });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -306,5 +316,5 @@ let last = performance.now(), loopId = 0;
 const loop = (now: number) => { const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now; if (state !== 'pick') { update(dt); draw(); } loopId = requestAnimationFrame(loop); };
 loopId = requestAnimationFrame(loop);
 showPick('color');
-const auto = /play=(\d),(\d)/.exec(location.hash); if (auto) { color = +auto[2]; coins = 0; loadLevel(+auto[1]); } // #play=level,colour (for testing)
-(window as any).__hop = { P, held, jump, update, draw, lvl: () => lvl, enemies: () => enemies, state: () => state, coins: () => coins, stop: () => cancelAnimationFrame(loopId), li: () => li };
+const auto = /play=(\d),(\d)(?:,(\d))?/.exec(location.hash); if (auto) { color = +auto[2]; coins = 0; loadLevel(+auto[1], +(auto[3] ?? 0)); } // #play=scene,colour[,level] (for testing)
+(window as any).__hop = { P, held, jump, update, draw, lvl: () => lvl, enemies: () => enemies, state: () => state, coins: () => coins, stop: () => cancelAnimationFrame(loopId), li: () => li, ln: () => ln, loadLevel };
