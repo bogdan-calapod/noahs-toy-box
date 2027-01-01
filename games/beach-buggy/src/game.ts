@@ -331,7 +331,7 @@ addEventListener('keyup', e => {
 // ---- loop ----
 let last = performance.now();
 renderer.setAnimationLoop(now => {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
   if (phase !== 'pick') { update(dt); renderer.render(scene, camera); }
 });
 scene.background = new THREE.Color(0x8fd3ff);

@@ -536,7 +536,7 @@ addEventListener('resize', resize); resize();
 
 let last = performance.now();
 function frame(now: number) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
   if (homeHeld && now - homeHeld > 1000) {
     homeHeld = escHeld = 0; going = false; focus = null;
     if (mode === 'vehicle') location.href = '../index.html'; else mode = 'vehicle';

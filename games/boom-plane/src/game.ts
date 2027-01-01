@@ -221,6 +221,6 @@ addEventListener('keyup', e => { down.delete(e.key); if (e.key === 'Escape') { $
 
 resize(); newTown(); $('left').textContent = '✈️ ' + '●'.repeat(PASSES);
 let last = performance.now();
-const loop = (now: number) => { const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); draw(); loopId = requestAnimationFrame(loop); };
+const loop = (now: number) => { const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; update(dt); draw(); loopId = requestAnimationFrame(loop); };
 let loopId = requestAnimationFrame(loop);
 (window as any).__plane = { update, draw, plane, buildings: () => buildings, bombs, drop, stop: () => cancelAnimationFrame(loopId), stars: () => stars, fx, restart };

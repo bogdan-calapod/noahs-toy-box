@@ -5,4 +5,5 @@ window.GAMES = [
   { id: 'ship-ahoy', name: 'Ship Ahoy', color: '#8fd3ff' },
   { id: 'beach-buggy', name: 'Beach Buggy', color: '#f2d58a' },
   { id: 'boom-plane', name: 'Boom Plane', color: '#8fd3ff' },
+  { id: 'pixel-hop', name: 'Pixel Hop', color: '#6cc0f0' },
 ];

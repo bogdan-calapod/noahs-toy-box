@@ -418,7 +418,7 @@ void loaded.then(portraits);
 
 let last = performance.now();
 renderer.setAnimationLoop(now => {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
   if (playing) { update(dt); renderer.render(scene, camera); }
 });
 (window as any).__ahoy = { music, me, ports: () => ports, update, render: () => renderer.render(scene, camera), stop: () => renderer.setAnimationLoop(null), view: (x: number, y: number, z: number) => { camera.position.set(me.x + x, y, me.z + z); camera.lookAt(me.x, 1.5, me.z); renderer.render(scene, camera); } };
