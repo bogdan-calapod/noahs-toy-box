@@ -3,9 +3,18 @@ import { ROWS, buildLevel, Level } from './levels';
 const $ = (id: string) => document.getElementById(id)!;
 const cv = $('c') as HTMLCanvasElement, g = cv.getContext('2d')!;
 const T = 16, VH = ROWS * T, G = 680, JUMP = -290, RUN = 100;
-let VW = 320;
-function resize() { VW = Math.max(240, Math.round(VH * innerWidth / innerHeight)); cv.width = VW; cv.height = VH; g.imageSmoothingEnabled = false; }
+let VW = 320, CH = VH;
+// Whole-number scale only: with a fractional scale some game pixels are one screen pixel wider than others,
+// so moving sprites change shape as they cross them and look like they shiver. Spare height becomes sky on top (or up to 16 px of sky is cropped).
+function resize() {
+  const dpr = devicePixelRatio || 1, dw = innerWidth * dpr, dh = innerHeight * dpr, f = Math.max(1, Math.floor(dh / VH)), s = dh / (f + 1) >= VH - 16 ? f + 1 : f; // may crop up to one empty sky row
+  VW = Math.max(240, Math.ceil(dw / s)); CH = Math.max(VH - 16, Math.ceil(dh / s));
+  cv.width = VW; cv.height = CH; cv.style.width = VW * s / dpr + 'px'; cv.style.height = CH * s / dpr + 'px';
+  g.imageSmoothingEnabled = false;
+}
 addEventListener('resize', resize); resize();
+// On TV the remote does everything, so the touch arrows are hidden.
+if (localStorage.tv === '1') for (const id of ['left', 'right', 'jump']) $(id).style.display = 'none';
 
 // ---- sound: square-wave blips ----
 let ac: AudioContext | null = null;
@@ -184,7 +193,9 @@ function update(dt: number) { if (state === 'play' || state === 'goal') { step(d
 // ---- drawing ----
 function draw() {
   const th = THEMES[li], tl = tiles[li], cx = Math.round(cam);
-  const sky = g.createLinearGradient(0, 0, 0, VH); sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, VW, VH);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const sky = g.createLinearGradient(0, 0, 0, CH); sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, VW, CH);
+  g.translate(0, CH - VH); // the level sits on the bottom edge
   if (th.stars) { g.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { const x = (hash(i, 1) * 900 - cx * .05) % VW, y = hash(i, 2) * 110; g.fillRect((x + VW) % VW | 0, y | 0, 1, 1); } g.fillStyle = '#fff6c8'; g.fillRect(VW - 60, 18, 14, 14); g.fillStyle = th.sky[0]; g.fillRect(VW - 55, 16, 12, 12); }
   else { g.fillStyle = li ? '#fff2a8' : '#fff6a0'; g.fillRect(VW - 56, 16, 18, 18); }
   g.fillStyle = th.cloud; for (let i = 0; i < 6; i++) { const x = ((i * 137 - cx * .15) % (VW + 80) + VW + 80) % (VW + 80) - 40, y = 14 + hash(i, 3) * 50 | 0; g.fillRect(x | 0, y, 30, 6); g.fillRect((x | 0) + 6, y - 5, 16, 5); g.fillRect((x | 0) + 4, y + 6, 22, 3); }
@@ -201,7 +212,7 @@ function draw() {
   // the flag
   const fx = lvl.flag * T - cx + 7; let fg = 0; while (fg < ROWS && !solid(lvl.flag, fg)) fg++;
   g.fillStyle = '#e8e8e8'; g.fillRect(fx, fg * T - 130, 2, 130); g.fillStyle = '#ffd23f'; g.fillRect(fx - 2, fg * T - 136, 6, 6);
-  const fy = fg * T - 24 - flagY * 100; g.fillStyle = COLORS[color];
+  const fy = Math.round(fg * T - 24 - flagY * 100); g.fillStyle = COLORS[color];
   for (let i = 0; i < 14; i++) g.fillRect(fx + 2, fy + i, 20 - Math.abs(7 - i) * 2.6 | 0, 1);
   g.fillStyle = '#fff'; g.fillRect(fx + 6, fy + 5, 4, 4);
   // coins, power gem, enemies
@@ -212,7 +223,7 @@ function draw() {
     for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const d = Math.abs(x - 5.5) + Math.abs(y - 5.5); if (d > 6) continue; g.fillStyle = d > 5 ? '#1d1a2a' : `hsl(${(time * 200 + y * 30) % 360},95%,${d < 2 ? 85 : 62}%)`; g.fillRect(px + x, py + y, 1, 1); }
   }
   for (const e of enemies) {
-    const ex = Math.round(e.x - cx - 1), ey = Math.round(e.y - 1);
+    const ex = Math.round(e.x) - cx - 1, ey = Math.round(e.y - 1);
     if (!e.alive && !e.dead) { g.drawImage(enemyFr[0], ex, ey + 8, 16, 5); continue; }
     if (e.dead) { g.save(); g.translate(ex + 8, ey + 6); g.scale(1, -1); g.drawImage(enemyFr[0], -8, -6); g.restore(); continue; }
     g.drawImage(enemyFr[Math.floor(time * 6) % 2], ex, ey);
@@ -221,9 +232,10 @@ function draw() {
   if (!(P.hurt > 0 && Math.floor(time * 14) % 2)) {
     const fr = !P.ground ? 3 : Math.abs(P.vx) > 10 ? 1 + (Math.floor(P.anim / 10) % 2) : 0;
     const ci = P.inv > 0 && !(P.inv < 2 && Math.floor(time * 8) % 2) ? Math.floor(time * 14) % COLORS.length : color;
-    g.drawImage((P.face < 0 ? hero[ci].l : hero[ci].r)[fr], Math.round(P.x - cx - 1), Math.round(P.y));
+    g.drawImage((P.face < 0 ? hero[ci].l : hero[ci].r)[fr], Math.round(P.x) - cx - 1, Math.round(P.y));
   }
-  for (const b of bits) { g.fillStyle = b.c; g.fillRect(Math.round(b.x - cx), Math.round(b.y), b.s, b.s); }
+  for (const b of bits) { g.fillStyle = b.c; g.fillRect(Math.round(b.x) - cx, Math.round(b.y), b.s, b.s); }
+  g.setTransform(1, 0, 0, 1, 0, 0);
   if (P.inv > 0) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(VW / 2 - 41, 30, 82, 6); g.fillStyle = `hsl(${time * 300 % 360},95%,65%)`; g.fillRect(VW / 2 - 40, 31, 80 * P.inv / 10, 4); }
 }
 
