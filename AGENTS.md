@@ -18,7 +18,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - Works fully offline; assets are inlined or local.
 
 ## Layout
-- `launcher/` selection screen (`games.js` lists the games)
+- `launcher/` selection screen (`games.js` lists the games). A grid whose column count is picked in JS to make the tiles as big as possible, so every game always fits on screen without scrolling; remote up/down moves a row.
 - `games/<id>/` one game (`beach-buggy` is the fourth): `index.html`, `icon.png`, `src/game.ts`
 - `android/` WebView shell. `build.sh` makes a sideload APK; `build.gradle` makes the Play AAB. Icon: blocks N-T-B, in `android/res/mipmap-*` (512 px Play copy in `android/play-store-icon-512.png`, banner `android/play-feature-graphic-1024x500.png`; store listing was set via the Play API on 2026-12-28). Package id `com.noah.toybox` (the old `ro.family.kidrails` sideload is a separate app).
 - `scripts/build.js` builds everything into `dist/`
@@ -147,3 +147,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2026-12-31 Boom Plane: no building in the first 270 units from the left edge (too hard to hit as the plane enters).
 - 2026-12-31 Boom Plane: bomb button hidden; tap anywhere drops a bomb.
 - 2027-01-01 New game: Pixel Hop (8-bit platformer, 3 levels, colours, squash enemies, coins, 10 s invincibility gem, flag). Also fixed a first-frame bug in all games' loops: the first requestAnimationFrame time can be earlier than `last`, giving a negative dt (in Pixel Hop it crashed drawing); dt is now clamped at 0.
+- 2027-01-01 Launcher: all games always fit on screen (grid sized in JS); remote up/down moves by a row. Checked headless at phone landscape/portrait, TV and tablet sizes.

@@ -4,12 +4,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Noah's Toy Box</title>
 <style>
-html,body{margin:0;height:100%;background:#1677e6;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none}
-main{min-height:100%;display:flex;flex-wrap:wrap;gap:4vw;align-items:center;justify-content:center;padding:4vh 4vw;box-sizing:border-box}
-a{display:flex;flex-direction:column;align-items:center;gap:3vh;width:min(28vw,60vh);padding:5vh 0;border-radius:32px;text-decoration:none;color:#223;font-weight:bold;font-size:max(20px,6vh);box-shadow:0 8px 0 rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent}
-a:focus{outline:1.4vh solid #fff;outline-offset:1vh;transform:scale(1.06)}
-a:active{transform:translateY(5px)}
-img{width:60%;border-radius:20%}
+html,body{margin:0;height:100%;overflow:hidden;background:#1677e6;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+/* every game always fits: a grid whose column count is picked in JS to make the cells as big as possible */
+main{height:100%;display:grid;gap:3vmin;padding:4vmin;box-sizing:border-box}
+a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5vmin;min-width:0;min-height:0;overflow:hidden;border-radius:4vmin;text-decoration:none;color:#223;font-weight:bold;font-size:var(--f,5vmin);box-shadow:0 .8vmin 0 rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent;transition:transform .1s}
+a:focus{outline:1.2vmin solid #fff;outline-offset:.6vmin;transform:scale(1.04);position:relative;z-index:1}
+a:active{transform:translateY(.6vmin)}
+img{height:var(--i,60%);max-width:80%;aspect-ratio:1;object-fit:contain;border-radius:20%;flex:none}
+span{white-space:nowrap;text-align:center}
 </style></head>
 <body><main id="m"></main>
 <script src="games.js"></script>
@@ -24,11 +26,27 @@ for (const g of window.GAMES.filter(g => !tv || g.tv !== false)) {
   img.src = `${g.id}/icon.png`; img.alt = ''; label.textContent = g.name;
   a.append(img, label); document.getElementById('m').append(a);
 }
-// Remote: left/right move between games, OK opens one.
+// Pick the number of columns that gives the biggest tiles for this screen (tiles roughly as wide as tall, but never squashed).
+let cols = 1;
+function layout() {
+  const m = document.getElementById('m'), n = m.children.length, pad = Math.min(innerWidth, innerHeight) * .04, gap = pad * .75;
+  const W = innerWidth - pad * 2, H = innerHeight - pad * 2;
+  let best = 0;
+  for (let c = 1; c <= n; c++) {
+    const r = Math.ceil(n / c), w = (W - gap * (c - 1)) / c, h = (H - gap * (r - 1)) / r, s = Math.min(w, h * 1.25); // a bit wider than tall is fine
+    if (s > best) { best = s; cols = c; }
+  }
+  const r = Math.ceil(n / cols), ch = (H - gap * (r - 1)) / r;
+  m.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; m.style.gridTemplateRows = `repeat(${r}, 1fr)`;
+  m.style.setProperty('--f', Math.max(14, Math.min(ch * .14, best * .11)) + 'px'); // label size follows the tile
+  m.style.setProperty('--i', Math.max(30, Math.min(62, (ch - Math.min(ch * .14, best * .11) * 2) / ch * 100)) + '%');
+}
+addEventListener('resize', layout); layout();
+// Remote: arrows move between games (up/down by a row), OK opens one.
 addEventListener('keydown', e => {
   const l = [...document.querySelectorAll('a')], i = l.indexOf(document.activeElement);
-  const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-  if (d) { l[i < 0 ? 0 : (i + d + l.length) % l.length].focus(); e.preventDefault(); }
+  const d = { ArrowRight: 1, ArrowDown: cols, ArrowLeft: -1, ArrowUp: -cols }[e.key];
+  if (d) { e.preventDefault(); if (i < 0) { l[0].focus(); return; } const j = Math.abs(d) > 1 ? i + d : (i + d + l.length) % l.length; if (j >= 0 && j < l.length) l[j].focus(); else if (d > 1) l[l.length - 1].focus(); }
   else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); l[i].click(); }
 });
 </script></body></html>
