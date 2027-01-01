@@ -30,6 +30,7 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - The shell passes `?tv=1` to the launcher on Android TV (stored in localStorage; preview with `?tv=1`, clear with `?tv=0`). Games with `tv: false` in `launcher/games.js` are hidden there (My Pet).
 - Remote keys arrive as keyboard events. Launcher: left/right moves, OK opens. Hold Back (sent as Escape by `MainActivity`) for one second to leave a game. Back alone does nothing.
 - Vroom Choo menus: arrows move a ring between buttons, OK presses. Playing: up go/stop, OK horn (Ship Ahoy differs: OK tap = weather, hold = horn). Trains: down doors, left junction switch, right turbo. Cars: left/right steer, down turbo.
+- Toy Town: arrows move between cars; driving: up/down = forward/back (held), left/right steer, OK tap = next camera, OK hold (0.45 s) = horn; all touch buttons hidden on TV.
 - Ship Ahoy: arrows move between ships; playing: left/right steer, up go/stop, OK tap = change weather and OK hold (0.45 s) = horn (the on-screen horn button is hidden on TV), down load/unload (on TV the box button always shows a down arrow; on touch it shows up to load, down to unload).
 - Manifest has the TV launcher entry and banner (`res/drawable-xhdpi/banner.png`). Untested on a real TV; Play needs the TV form factor added in Console.
 
@@ -58,6 +59,14 @@ Update the relevant section and add a line to the log; prune what is no longer t
 - TV: left/right steer, up = turbo, OK = power-up; hold Back to leave. Phone: arrow buttons, 🔥 and the power-up button.
 - Checked headless on this server (Chrome with software GL via the CDP port, see log): all three tracks run 3 laps, finish and show the medal. `#race=<track>,<driver>` in the URL starts a race straight away (for testing); `window.__buggy` exposes the state.
 - Sounds are synth (engine hum, countdown beeps, pick-ups, rocket, finish chime); no music yet. Scenery is instanced code-built shapes (palms, trees, mushrooms, rocks, lava), no model files.
+
+### toy-town (three.js)
+- Free driving around a town that looks like Noah's foam play mat (green puzzle tiles with jigsaw seams, grey roads with dashed lines, two roundabouts, a loop, a car park with P bays, zebra crossings, red and white flowers). The mat is one canvas texture painted in code (`town.ts`, 4096 px, 2048 on TV), 240 x 240 units, on a wooden floor; 3D props stand on it: office blocks with window textures in roundabout A (with traffic lights), a toy castle with a clock tower in roundabout B, a shop with a striped roof in the loop, houses with striped awnings, benches, signs, a striped barrier, a pond, instanced cartoon trees.
+- Nine everyday cars built in code from side profiles (`cars.ts`: hatchback, sedan, sports, SUV, estate, pickup, van, taxi, city car; no brands). Picker = car pictures rendered once with the main renderer.
+- Controls: up/down forward/back (hold), left/right steer, 🎥 = next camera (behind, left side, right side, top-down GTA2-style that rises with speed), 📯 horn (the Vroom Choo car horn, CC0). Start in the car park. You can drive on the grass; buildings, trees, poles and cars push you out softly (a bump slows you), the mat edge holds you in. Nothing to win or lose.
+- Traffic: 10 cars (6 on TV) drive round the outer road, both roundabouts and the loop in the right-hand lane; they stop behind you or each other and beep if stuck for 4 s.
+- `#drive=<car>[,<camera>]` starts driving straight away; `window.__town` exposes the state.
+- Checked headless: looks right from behind, side and top; traffic stops for you, buildings and the mat edge hold; TV OK tap/hold works. Not tried on a device; frame rate on the Mi stick is unknown (software GL headless ran at ~4 fps, so no guide).
 
 ### boom-plane (2D canvas, no libraries)
 - A plane flies left to right across the screen at a steady speed and comes back in from the left. A tap anywhere on the screen (or any arrow/OK on a remote) drops a bomb; the 💣 button is hidden but still in the page (0.45 s cooldown). A bomb takes the top floor off the building it hits (2-5 floors each), so each building needs several hits; bricks fly, dust, a small shake. A flattened building gives a star; flatten the whole town and a new one rises. Missed bombs just puff on the ground. No way to lose.
@@ -150,3 +159,4 @@ Single-file builds of one game each; the toy box button is disabled in them.
 - 2027-01-01 Launcher: all games always fit on screen (grid sized in JS); remote up/down moves by a row. Checked headless at phone landscape/portrait, TV and tablet sizes.
 - 2027-01-01 Pixel Hop: fixed shivering sprites (whole-number pixel scale, sprites snapped in step with the tiles); touch arrows hidden on TV. Checked headless at phone (dpr 2.625) and TV sizes.
 - 2027-01-01 Pixel Hop: 8 levels per scene (24 in all; levels 2-8 generated with a fixed seed), level picker with stars. A bot finished all 24 headless.
+- 2027-01-01 New game: Toy Town (drive everyday cars around a play-mat town, 4 cameras, traffic). A separate game, not a Vroom Choo mode (Vroom Choo runs on fixed tracks).
