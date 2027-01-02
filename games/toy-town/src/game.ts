@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import carHorn from './sounds/car-horn.mp3';
 import { CARS, CarSpec, Car, buildCar } from './cars';
-import { HALF, LOOPS, along, buildTown } from './town';
+import { HALF, LOOPS, along, buildTown, keepOnRoad } from './town';
 
 const TV = localStorage.tv === '1'; // set by the launcher on Android TV
 const $ = (id: string) => document.getElementById(id)!;
@@ -86,6 +86,7 @@ function collide() {
   for (const b of boxes) { const cx = clamp(me.x, b.x - b.hx, b.x + b.hx), cz = clamp(me.z, b.z - b.hz, b.z + b.hz); if (cx === me.x && cz === me.z) { /* inside: push out the short way */ const ox = b.hx - Math.abs(me.x - b.x), oz = b.hz - Math.abs(me.z - b.z); if (ox < oz) me.x = b.x + Math.sign(me.x - b.x || 1) * (b.hx + RAD); else me.z = b.z + Math.sign(me.z - b.z || 1) * (b.hz + RAD); hit = true; } else push(cx, cz, RAD); }
   for (const c of circles) push(c.x, c.z, c.r + RAD);
   for (const n of npcs) push(n.x, n.z, RAD * 2);
+  [me.x, me.z] = keepOnRoad(me.x, me.z, 1.1); // the car can't leave the road (it slides along the edge)
   const lim = HALF - 2; if (Math.abs(me.x) > lim || Math.abs(me.z) > lim) { me.x = clamp(me.x, -lim, lim); me.z = clamp(me.z, -lim, lim); hit = true; }
   if (hit && me.bump <= 0 && Math.abs(me.v) > 3) { me.v *= .4; me.bump = .4; tone(110, .15, 'triangle', .12); }
 }

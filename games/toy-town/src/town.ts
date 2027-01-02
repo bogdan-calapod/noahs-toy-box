@@ -47,6 +47,16 @@ const roadPts: P[] = [];
 for (const path of [outer, lp, ...rings]) for (let i = 0; i < path.length; i++) { const a = path[i], b = path[(i + 1) % path.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let k = 0; k < n; k++) roadPts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
 for (const [a, b] of straights) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let k = 0; k <= n; k++) roadPts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
 export function roadDist(x: number, z: number) { let d = 1e9; for (const p of roadPts) { const dd = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (dd < d) d = dd; } return Math.sqrt(d); }
+/** Pull a point back onto the roads or the car park, so its centre stays at most RW/2 - margin from a road's middle. */
+export function keepOnRoad(x: number, z: number, margin: number): [number, number, boolean] {
+  const px = Math.max(PARK.x0 + margin, Math.min(PARK.x1 - margin, x)), pz = Math.max(PARK.z0 + margin, Math.min(PARK.z1 - margin, z));
+  if (px === x && pz === z) return [x, z, false];
+  let best = 1e9, bx = 0, bz = 0; for (const p of roadPts) { const dd = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (dd < best) { best = dd; bx = p[0]; bz = p[1]; } }
+  const d = Math.sqrt(best), lim = RW / 2 - margin;
+  if (d <= lim) return [x, z, false];
+  const rx = bx + (x - bx) / d * lim, rz = bz + (z - bz) / d * lim;
+  return Math.hypot(px - x, pz - z) < Math.hypot(rx - x, rz - z) ? [px, pz, true] : [rx, rz, true];
+}
 const inPark = (x: number, z: number, m = 0) => x > PARK.x0 - m && x < PARK.x1 + m && z > PARK.z0 - m && z < PARK.z1 + m;
 const rnd = (seed: number) => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
