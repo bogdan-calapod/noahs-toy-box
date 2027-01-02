@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import carHorn from './sounds/car-horn.mp3';
 import { CARS, CarSpec, Car, buildCar } from './cars';
-import { HALF, LOOPS, along, buildTown, keepOnRoad } from './town';
+import { LOOPS, along, buildTown, NODES, EDGES, onEdge } from './town';
 
 const TV = localStorage.tv === '1'; // set by the launcher on Android TV
 const $ = (id: string) => document.getElementById(id)!;
@@ -49,6 +49,7 @@ function place(spec: CarSpec) {
   scene.add(car.group); return car;
 }
 
+const LANE = 2;
 // ---- traffic: cars that go round the loops (outer road, both roundabouts, the loop) and wait behind you ----
 type Npc = { car: Car; loop: number; s: number; v: number; cruise: number; x: number; z: number; a: number; wait: number };
 const npcs: Npc[] = [];
@@ -61,7 +62,6 @@ function spawnTraffic() {
     npcs.push({ car: place(spec), loop, s: LOOPS[loop].total * i / n + k * 3, v: cruise, cruise, x: 0, z: 0, a: 0, wait: 0 });
   }
 }
-const LANE = 2;
 function moveTraffic(dt: number) {
   for (const n of npcs) {
     const p = along(LOOPS[n.loop], n.s), rx = -p.dz, rz = p.dx;
@@ -75,34 +75,68 @@ function moveTraffic(dt: number) {
   }
 }
 
-// ---- the player's car ----
-const me = { x: -56, z: -8, a: -Math.PI / 2, v: 0, steer: 0, bump: 0 };
+// ---- the player's car: it runs along the road graph in its lane ----
+// Up/down drive forward/back. Tap left or right to set a blinker: the car takes that turn at the next junction
+// (no blinker = the straightest way; at a roundabout entry it goes right). Hold left for half a second = U-turn into the other lane.
+const me = { x: -56, z: -28, a: -Math.PI / 2, v: 0, steer: 0, bump: 0 };
+const road = { e: 0, s: 0, dir: 1 as 1 | -1, blink: 0 as -1 | 0 | 1, leftT: 0, turned: false, uturn: 0 };
 let mine: Car | null = null, choice = 0;
 const held = { up: false, down: false, left: false, right: false };
-const boxes = town.boxes, circles = town.circles, RAD = 1.7;
-function collide() {
-  let hit = false;
-  const push = (cx: number, cz: number, r: number) => { const dx = me.x - cx, dz = me.z - cz, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { me.x = cx + dx / d * r; me.z = cz + dz / d * r; hit = true; } };
-  for (const b of boxes) { const cx = clamp(me.x, b.x - b.hx, b.x + b.hx), cz = clamp(me.z, b.z - b.hz, b.z + b.hz); if (cx === me.x && cz === me.z) { /* inside: push out the short way */ const ox = b.hx - Math.abs(me.x - b.x), oz = b.hz - Math.abs(me.z - b.z); if (ox < oz) me.x = b.x + Math.sign(me.x - b.x || 1) * (b.hx + RAD); else me.z = b.z + Math.sign(me.z - b.z || 1) * (b.hz + RAD); hit = true; } else push(cx, cz, RAD); }
-  for (const c of circles) push(c.x, c.z, c.r + RAD);
-  for (const n of npcs) push(n.x, n.z, RAD * 2);
-  [me.x, me.z] = keepOnRoad(me.x, me.z, 1.1); // the car can't leave the road (it slides along the edge)
-  const lim = HALF - 2; if (Math.abs(me.x) > lim || Math.abs(me.z) > lim) { me.x = clamp(me.x, -lim, lim); me.z = clamp(me.z, -lim, lim); hit = true; }
-  if (hit && me.bump <= 0 && Math.abs(me.v) > 3) { me.v *= .4; me.bump = .4; tone(110, .15, 'triangle', .12); }
+const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+function startOnRoad() { // on the car park drive, at the car park end, facing the road
+  const n = NODES.findIndex(q => Math.hypot(q.x + 56, q.z + 26) < 1), o = NODES[n].out[0];
+  Object.assign(road, { e: o.e, s: o.end === 0 ? 2 : EDGES[o.e].total - 2, dir: o.end === 0 ? 1 : -1, blink: 0, leftT: 0, uturn: 0 });
+  const p = lanePos(); Object.assign(me, { x: p.x, z: p.z, a: p.a, v: 0, steer: 0 });
 }
+function lanePos() { const e = EDGES[road.e], p = onEdge(e, road.s), hx = p.dx * road.dir, hz = p.dz * road.dir; return { x: p.x - hz * LANE, z: p.z + hx * LANE, a: Math.atan2(hz, hx), hx, hz }; }
+/** The car ran off the end of its edge: pick the next one at that junction. */
+function nextEdge(over: number) {
+  const e = EDGES[road.e], m = road.dir * Math.sign(me.v), end: 0 | 1 = m > 0 ? 1 : 0, node = NODES[end ? e.b : e.a];
+  const pin = onEdge(e, end ? e.total - .5 : .5), hin = Math.atan2(pin.dz * m, pin.dx * m);
+  const opts = node.out.filter(o => !(o.e === road.e && o.end === end)).map(o => {
+    const f = EDGES[o.e], q = onEdge(f, o.end === 0 ? 3 : f.total - 3), mo = o.end === 0 ? 1 : -1;
+    return { o, mo, d: turnTo(hin, Math.atan2(q.dz * mo, q.dx * mo)) };
+  });
+  if (!opts.length) { road.s = end ? e.total : 0; me.v = 0; return; } // dead end (car park): stop
+  const want = me.v > 0 ? road.blink : 0;
+  const pick = want < 0 ? opts.reduce((a, b) => b.d < a.d ? b : a) : want > 0 ? opts.reduce((a, b) => b.d > a.d ? b : a) : opts.reduce((a, b) => Math.abs(b.d) - b.d * .01 < Math.abs(a.d) - a.d * .01 ? b : a);
+  if (want && Math.abs(pick.d) > .5) road.blink = 0;
+  const f = EDGES[pick.o.e];
+  road.e = pick.o.e; road.s = pick.mo > 0 ? over : f.total - over; road.dir = (pick.mo * Math.sign(me.v)) as 1 | -1;
+}
+function uTurn() { road.dir = -road.dir as 1 | -1; road.blink = 0; road.uturn = 1; me.v = Math.min(me.v, 6); me.a -= .02; tone(520, .08, 'square', .04); tone(390, .1, 'square', .04, .1); }
 function drive(dt: number) {
-  const thr = (held.up ? 1 : 0) - (held.down ? 1 : 0), st = (held.right ? 1 : 0) - (held.left ? 1 : 0);
+  const thr = (held.up ? 1 : 0) - (held.down ? 1 : 0);
   if (thr > 0) me.v += (me.v < 0 ? 28 : 11) * dt; else if (thr < 0) me.v -= (me.v > 0 ? 28 : 9) * dt; else me.v -= Math.sign(me.v) * Math.min(Math.abs(me.v), 9 * dt);
   me.v = clamp(me.v, -7, 20);
-  me.steer += clamp(st - me.steer, -4 * dt, 4 * dt);
-  me.a += me.steer * 1.7 * clamp(me.v / 6, -1, 1) * dt;
-  me.x += Math.cos(me.a) * me.v * dt; me.z += Math.sin(me.a) * me.v * dt; me.bump -= dt;
-  collide();
+  // hold left = U-turn
+  if (held.left) { road.leftT += dt; if (road.leftT >= .5 && !road.turned) { road.turned = true; uTurn(); } } else { road.leftT = 0; road.turned = false; }
+  // wait behind a car ahead in the same lane
+  { const p = lanePos(), m = Math.sign(me.v); if (m) for (const n of npcs) { const dx = n.x - me.x, dz = n.z - me.z, f = (dx * p.hx + dz * p.hz) * m, side = Math.abs(dx * -p.hz + dz * p.hx); if (f > 0 && f < 6.5 && side < 2.4) { me.v -= m * Math.min(Math.abs(me.v), 40 * dt); break; } } }
+  road.s += me.v * road.dir * dt;
+  for (let k = 0; k < 3; k++) { const e = EDGES[road.e]; if (road.s > e.total) nextEdge(road.s - e.total); else if (road.s < 0) nextEdge(-road.s); else break; }
+  // the car eases onto its lane spot, so corners and U-turns are smooth curves
+  const p = lanePos(), k = 1 - Math.exp(-dt * (road.uturn > 0 ? 3.5 : 10)), a0 = me.a;
+  me.x += (p.x - me.x) * k; me.z += (p.z - me.z) * k; me.a += turnTo(me.a, p.a) * (1 - Math.exp(-dt * (road.uturn > 0 ? 3.5 : 8)));
+  road.uturn = Math.max(0, road.uturn - dt);
+  me.steer = dt > 0 ? clamp(turnTo(a0, me.a) / dt / 1.6 * Math.sign(me.v || 1), -1, 1) : 0;
   if (!mine) return;
   mine.group.position.set(me.x, 0, me.z); mine.group.rotation.y = -me.a;
   for (const f of mine.front) f.rotation.y = -me.steer * .45;
   for (const w of mine.wheels) w.rotation.z -= me.v * dt / .36;
+  const on = Math.floor(performance.now() / 350) % 2 === 0;
+  blinkL.visible = road.blink < 0 && on; blinkR.visible = road.blink > 0 && on;
+  $('left').classList.toggle('blink', road.blink < 0); $('right').classList.toggle('blink', road.blink > 0);
   if (engine && ac) { const t = ac.currentTime; engine.o.frequency.setTargetAtTime(48 + Math.abs(me.v) * 3.2, t, .1); engine.g.gain.setTargetAtTime(.012 + Math.abs(me.v) * .0011, t, .1); }
+}
+function tapTurn(d: -1 | 1) { road.blink = road.blink === d ? 0 : d; tone(road.blink ? 880 : 600, .05, 'square', .03); }
+// orange blinker lamps, moved onto whichever car you pick
+const blinkL = new THREE.Group(), blinkR = new THREE.Group();
+function fitBlinkers(spec: CarSpec) {
+  for (const [g, s] of [[blinkL, -1], [blinkR, 1]] as [THREE.Group, number][]) {
+    g.clear(); for (const x of [spec.L / 2 + .02, -spec.L / 2 - .02]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.14, .16, .28), new THREE.MeshBasicMaterial({ color: 0xff9a00 })); m.position.set(x, spec.belt - .25, s * (spec.W / 2 - .12)); g.add(m); }
+    mine!.group.add(g);
+  }
 }
 
 // ---- cameras: behind, left side, right side, top-down ----
@@ -152,7 +186,7 @@ function start(i: number) {
   audio(); choice = i;
   if (mine) scene.remove(mine.group);
   mine = place(CARS[i]);
-  Object.assign(me, { x: -56, z: -8, a: -Math.PI / 2, v: 0, steer: 0, bump: 0 });
+  fitBlinkers(CARS[i]); startOnRoad();
   drive(0); updateCam(0, true);
   state = 'drive'; $('pick').hidden = $('box').hidden = true; $('hud').hidden = false; $('camMark').textContent = CAMS[cam];
   (document.activeElement as HTMLElement | null)?.blur(); startEngine(); horn();
@@ -160,10 +194,12 @@ function start(i: number) {
 
 // ---- controls ----
 if (TV) for (const id of ['left', 'right', 'up', 'down', 'horn', 'cam']) $(id).style.display = 'none';
+function press(k: keyof typeof held) { if (held[k]) return; held[k] = true; if (k === 'right' && state === 'drive') tapTurn(1); }
+function release(k: keyof typeof held) { if (!held[k]) return; if (k === 'left' && state === 'drive' && road.leftT < .5) tapTurn(-1); held[k] = false; }
 for (const [id, k] of [['left', 'left'], ['right', 'right'], ['up', 'up'], ['down', 'down']] as const) {
   const b = $(id);
-  b.addEventListener('pointerdown', () => { held[k] = true; b.classList.add('on'); });
-  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => { held[k] = false; b.classList.remove('on'); });
+  b.addEventListener('pointerdown', () => { press(k); b.classList.add('on'); });
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => { release(k); b.classList.remove('on'); });
 }
 $('horn').addEventListener('pointerdown', () => horn());
 $('cam').addEventListener('click', () => cycleCam());
@@ -185,12 +221,12 @@ addEventListener('keydown', e => {
     return;
   }
   if (state === 'pick') { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); moveFocus(e.key === 'ArrowLeft' ? -1 : 1); } return; }
-  if (KEYS[e.key]) { e.preventDefault(); held[KEYS[e.key]] = true; }
+  if (KEYS[e.key]) { e.preventDefault(); press(KEYS[e.key]); }
   else if ((e.key === 'Enter' || e.key === ' ') && !rep) { e.preventDefault(); okFired = false; clearTimeout(okTimer); okTimer = window.setTimeout(() => { okFired = true; horn(); }, 450); } // OK: tap = camera, hold = horn
 });
 addEventListener('keyup', e => {
   down.delete(e.key);
-  if (KEYS[e.key]) held[KEYS[e.key]] = false;
+  if (KEYS[e.key]) release(KEYS[e.key]);
   if ((e.key === 'Enter' || e.key === ' ') && state === 'drive') { clearTimeout(okTimer); if (!okFired) cycleCam(); okFired = false; }
   if (e.key === 'Escape') { $('home').dispatchEvent(new PointerEvent('pointerup')); clearTimeout(homeTimer); $('box').classList.remove('on'); }
 });
@@ -206,5 +242,5 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 showPick();
 const auto = /drive=(\d)(?:,(\d))?/.exec(location.hash); if (auto) { cam = +(auto[2] ?? 0); start(+auto[1]); } // #drive=car[,camera] (for testing)
-(window as any).__town = { me, held, drive, moveTraffic, updateCam, npcs, cycleCam, render: () => renderer.render(scene, camera), cam: () => cam, setCam: (c: number) => { cam = c; } };
+(window as any).__town = { road, press, release, EDGES, NODES, me, held, drive, moveTraffic, updateCam, npcs, cycleCam, render: () => renderer.render(scene, camera), cam: () => cam, setCam: (c: number) => { cam = c; } };
 

@@ -42,21 +42,50 @@ const straights: [P, P][] = [
 const PARK = { x0: -72, z0: -26, x1: -40, z1: 8 };
 export const LOOPS: Loop[] = [loop(outer), loop(rings[0]), loop(rings[1]), loop(lp)];
 
+// ---- the road graph the player's car drives on: edges between junctions, two lanes each ----
+export type Edge = { pts: P[]; len: number[]; total: number; a: number; b: number };
+export type Node = { x: number; z: number; out: { e: number; end: 0 | 1 }[] };
+export const NODES: Node[] = [], EDGES: Edge[] = [];
+function dense(pts: P[], closed: boolean): P[] {
+  const out: P[] = [], n = closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]))); for (let j = 0; j < k; j++) out.push([a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]); }
+  if (!closed) out.push(pts[pts.length - 1]);
+  return out;
+}
+const nodeAt = (x: number, z: number) => { let i = NODES.findIndex(n => Math.hypot(n.x - x, n.z - z) < .5); if (i < 0) { i = NODES.length; NODES.push({ x, z, out: [] }); } return i; };
+function addEdge(pts: P[]) {
+  const len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const a = nodeAt(pts[0][0], pts[0][1]), b = nodeAt(pts[pts.length - 1][0], pts[pts.length - 1][1]), e = EDGES.length;
+  EDGES.push({ pts, len, total: len[len.length - 1], a, b }); NODES[a].out.push({ e, end: 0 }); NODES[b].out.push({ e, end: 1 });
+}
+/** Split a road at the given junction points and add the pieces as edges. */
+function split(path: P[], closed: boolean, at: P[]) {
+  const d = dense(path, closed), cut = at.map(p => { let bi = 0, bd = 1e9; d.forEach((q, i) => { const dd = Math.hypot(q[0] - p[0], q[1] - p[1]); if (dd < bd) { bd = dd; bi = i; } }); d[bi] = [p[0], p[1]]; return bd < 1.5 ? bi : -1; }).filter(i => i >= 0);
+  if (!closed) cut.push(0, d.length - 1);
+  const idx = [...new Set(cut)].sort((x, y) => x - y);
+  for (let k = 0; k < idx.length - (closed ? 0 : 1); k++) {
+    const i0 = idx[k], i1 = idx[(k + 1) % idx.length], piece: P[] = [];
+    for (let i = i0; ; i = (i + 1) % d.length) { piece.push(d[i]); if (i === i1 && piece.length > 1) break; }
+    addEdge(piece);
+  }
+}
+const ringNodes = (c: P): P[] => [[c[0], c[1] - R], [c[0] + R, c[1]], [c[0], c[1] + R], [c[0] - R, c[1]]];
+split(outer, true, [[0, -105], [0, 105], [-95, A[1]], [95, A[1]], [95, B[1]], [-95, B[1]]]);
+split(lp, true, [[-42, B[1]], [-78, B[1]]]);
+split(rings[0], true, ringNodes(A)); split(rings[1], true, ringNodes(B));
+for (const [a, b] of straights) split([a, b], false, a[0] === -95 && a[1] === A[1] ? [[-56, A[1]]] : []);
+/** Point and direction (of growing s) at distance s along an edge. */
+export function onEdge(e: Edge, s: number) {
+  s = Math.max(0, Math.min(e.total, s)); let i = 0; while (i < e.len.length - 2 && e.len[i + 1] < s) i++;
+  const a = e.pts[i], b = e.pts[i + 1], t = (s - e.len[i]) / ((e.len[i + 1] - e.len[i]) || 1), dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1;
+  return { x: a[0] + dx * t, z: a[1] + dz * t, dx: dx / d, dz: dz / d };
+}
+
 // points every unit along every road, for "is this spot on a road?"
 const roadPts: P[] = [];
 for (const path of [outer, lp, ...rings]) for (let i = 0; i < path.length; i++) { const a = path[i], b = path[(i + 1) % path.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let k = 0; k < n; k++) roadPts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
 for (const [a, b] of straights) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let k = 0; k <= n; k++) roadPts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
 export function roadDist(x: number, z: number) { let d = 1e9; for (const p of roadPts) { const dd = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (dd < d) d = dd; } return Math.sqrt(d); }
-/** Pull a point back onto the roads or the car park, so its centre stays at most RW/2 - margin from a road's middle. */
-export function keepOnRoad(x: number, z: number, margin: number): [number, number, boolean] {
-  const px = Math.max(PARK.x0 + margin, Math.min(PARK.x1 - margin, x)), pz = Math.max(PARK.z0 + margin, Math.min(PARK.z1 - margin, z));
-  if (px === x && pz === z) return [x, z, false];
-  let best = 1e9, bx = 0, bz = 0; for (const p of roadPts) { const dd = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (dd < best) { best = dd; bx = p[0]; bz = p[1]; } }
-  const d = Math.sqrt(best), lim = RW / 2 - margin;
-  if (d <= lim) return [x, z, false];
-  const rx = bx + (x - bx) / d * lim, rz = bz + (z - bz) / d * lim;
-  return Math.hypot(px - x, pz - z) < Math.hypot(rx - x, rz - z) ? [px, pz, true] : [rx, rz, true];
-}
 const inPark = (x: number, z: number, m = 0) => x > PARK.x0 - m && x < PARK.x1 + m && z > PARK.z0 - m && z < PARK.z1 + m;
 const rnd = (seed: number) => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
